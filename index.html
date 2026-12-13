@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8c2f26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="中观闪卡">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<title>中观学习闪卡</title>
+<style>
+:root{
+  --paper:#f4efe3; --paper2:#faf6ec; --card:#fffdf7; --card-back:#fdf8ee;
+  --ink:#2b241b; --ink2:#6b5d49; --red:#8c2f26; --red-soft:#b95348;
+  --brown:#6b4f32; --green:#4e7a52; --line:#d9cbb1; --shadow:rgba(70,50,20,.16);
+  --fs-q:22px; --fs-a:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper); color:var(--ink); line-height:1.7;
+  background-image:radial-gradient(circle at 12% 8%,rgba(180,150,90,.10),transparent 40%),
+                   radial-gradient(circle at 88% 92%,rgba(140,47,38,.06),transparent 45%);
+  min-height:100vh;
+}
+.serif{font-family:"Songti SC","Noto Serif SC","SimSun",serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 40px}
+
+/* 顶栏 */
+header{padding:26px 4px 16px;text-align:center;position:relative}
+header h1{font-size:26px;margin:0 0 6px;letter-spacing:2px;color:var(--red);font-weight:700}
+header h1 .seal{display:inline-block;font-size:13px;background:var(--red);color:#fff;
+  padding:2px 7px;border-radius:4px;vertical-align:middle;margin-left:8px;letter-spacing:1px}
+header p{margin:0;color:var(--ink2);font-size:13px;letter-spacing:.5px}
+.stats{display:flex;justify-content:center;gap:16px;margin-top:14px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.stats b{color:var(--red);font-size:18px;margin-right:2px}
+.stats .due b{color:#b9762e}
+
+/* 分类（带进度条） */
+.cats{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 12px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:0 0 auto;font-size:13px;padding:7px 14px 9px;border:1px solid var(--line);
+  border-radius:20px;background:var(--paper2);color:var(--ink2);cursor:pointer;white-space:nowrap;
+  transition:.18s;user-select:none;position:relative;overflow:hidden}
+.cat.active{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 3px 10px var(--shadow)}
+.cat .n{opacity:.7;font-size:11px;margin-left:5px}
+.cat .bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:transparent}
+.cat .bar i{display:block;height:100%;background:var(--green);opacity:.85;transition:width .35s}
+.cat.active .bar i{background:#fff;opacity:.9}
+
+/* 工具栏 */
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 14px}
+.search{flex:1;min-width:160px;display:flex;align-items:center;background:var(--paper2);
+  border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.search input{border:0;background:transparent;outline:0;padding:10px 4px;width:100%;
+  font-size:14px;color:var(--ink)}
+.tbtn{font-size:13px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--paper2);color:var(--ink2);cursor:pointer;white-space:nowrap;transition:.18s;user-select:none}
+.tbtn.on{background:var(--brown);border-color:var(--brown);color:#fff}
+.tbtn.hl{border-color:var(--red-soft);color:var(--red)}
+.fontctl{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;
+  padding:3px 8px;background:var(--paper2)}
+.fc-label{font-size:12px;color:var(--ink2)}
+.fc-btn{width:26px;height:26px;border-radius:7px;background:#efe6d2;color:var(--red);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:700;user-select:none}
+.fc-val{font-size:12px;color:var(--brown);min-width:28px;text-align:center}
+
+/* 卡片 */
+.stage{perspective:1600px;margin:0 auto;position:relative}
+.flashcard{width:100%;height:360px;cursor:pointer;position:relative;transition:transform .25s ease;--ax:36px;--ay:0px;touch-action:manipulation}
+body.fs-mode .flashcard{--ax:0px;--ay:46px}
+@keyframes cardNext{from{opacity:0;transform:translate(var(--ax),var(--ay)) scale(.96)}to{opacity:1;transform:none}}
+@keyframes cardPrev{from{opacity:0;transform:translate(calc(var(--ax)*-1),calc(var(--ay)*-1)) scale(.96)}to{opacity:1;transform:none}}
+.flashcard.anim-next{animation:cardNext .34s cubic-bezier(.2,.8,.2,1)}
+.flashcard.anim-prev{animation:cardPrev .34s cubic-bezier(.2,.8,.2,1)}
+.card-inner{position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.2,.7,.2,1);
+  transform-style:preserve-3d}
+.flashcard.flipped .card-inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border-radius:18px;padding:26px 26px 20px;display:flex;flex-direction:column;
+  box-shadow:0 10px 30px var(--shadow);border:1px solid var(--line);overflow:hidden}
+.front{background:var(--card)}
+.back{background:var(--card-back);transform:rotateY(180deg)}
+.face:before{content:"";position:absolute;inset:6px;border:1px solid rgba(140,47,38,.12);
+  border-radius:13px;pointer-events:none}
+.meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;align-self:flex-start}
+.tag{font-size:11px;letter-spacing:1px;color:var(--red);
+  border:1px solid var(--red-soft);padding:3px 10px;border-radius:12px;background:rgba(140,47,38,.05)}
+.lvchip{font-size:11px;color:var(--green);border:1px solid var(--green);padding:3px 9px;
+  border-radius:12px;background:rgba(78,122,82,.06)}
+.lvchip.lv0{color:#b9762e;border-color:#c98a3a;background:rgba(201,138,58,.08)}
+.q{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:10px 4px;font-size:var(--fs-q);line-height:1.6}
+.a{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  text-align:left;font-size:var(--fs-a);line-height:1.95;padding:14px 6px 6px;
+  white-space:pre-wrap;word-break:break-word}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;
+  color:#a99a80;border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
+.foot .tap{color:var(--red-soft)}
+.fav-star{position:absolute;top:12px;right:16px;z-index:20;font-size:28px;color:#d4a72c;
+  opacity:0;transform:scale(.4) rotate(-30deg);transition:.3s cubic-bezier(.2,1.4,.4,1);pointer-events:none;
+  text-shadow:0 2px 6px rgba(0,0,0,.25)}
+.fav-star.on{opacity:1;transform:scale(1) rotate(0)}
+
+/* 掌握反馈对勾 */
+.master-pop{position:absolute;top:50%;left:50%;width:96px;height:96px;margin:-48px 0 0 -48px;
+  z-index:30;border-radius:50%;background:rgba(78,122,82,.94);color:#fff;font-size:56px;
+  display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;
+  box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.master-pop.pop{animation:masterPop .8s cubic-bezier(.2,.9,.3,1)}
+@keyframes masterPop{
+  0%{opacity:0;transform:scale(.4) rotate(-20deg)}
+  30%{opacity:1;transform:scale(1.12) rotate(0)}
+  70%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.25)}
+}
+
+/* 控制栏 */
+.controls{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 12px;flex-wrap:wrap}
+.cbtn{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:var(--paper2);
+  font-size:20px;color:var(--brown);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 10px var(--shadow);transition:.15s;user-select:none}
+.cbtn:active{transform:scale(.94)}
+.cbtn.main{width:66px;height:66px;background:var(--red);border-color:var(--red);color:#fff;font-size:16px}
+.master{flex:0 0 auto;height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--green);
+  background:transparent;color:var(--green);font-size:14px;cursor:pointer;transition:.18s;user-select:none}
+.master.done{background:var(--green);color:#fff}
+.master.review-only{display:none}
+body.review-mode .master.review-only{display:block}
+.master.forgot{border-color:#b9762e;color:#b9762e}
+.progress{text-align:center;color:var(--ink2);font-size:13px;margin:2px 0 8px}
+.bar{height:5px;background:#e5dcc8;border-radius:5px;overflow:hidden;max-width:420px;margin:0 auto}
+.bar>i{display:block;height:100%;background:var(--green);width:0;transition:width .4s}
+
+/* 抽屉（清单 / 统计） */
+.drawer{position:fixed;inset:0;background:rgba(30,22,12,.45);z-index:50;display:none;
+  align-items:flex-end;justify-content:center}
+.drawer.show{display:flex}
+.sheet{background:var(--paper2);width:100%;max-width:760px;max-height:82vh;border-radius:20px 20px 0 0;
+  padding:16px;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+.sheet h3{margin:4px 4px 12px;font-size:16px;color:var(--red)}
+.list{overflow-y:auto;flex:1}
+.li{display:flex;gap:10px;align-items:flex-start;padding:11px 8px;border-bottom:1px solid var(--line);
+  cursor:pointer;font-size:14px}
+.li .idx{color:#b09b78;font-size:12px;font-variant-numeric:tabular-nums;min-width:30px}
+.li .t{flex:1;color:var(--ink)}
+.li .dot{width:9px;height:9px;border-radius:50%;border:1px solid var(--green);flex:0 0 auto;margin-top:7px}
+.li .dot.done{background:var(--green)}
+.li .lv{font-size:11px;color:var(--green);flex:0 0 auto}
+.close{margin-top:10px;width:100%;padding:12px;border:0;border-radius:12px;background:var(--red);
+  color:#fff;font-size:15px;cursor:pointer}
+/* 统计视图 */
+.stat-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 4px 14px;border-bottom:1px dashed var(--line)}
+.stat-num{font-size:38px;line-height:1;color:var(--green);font-weight:700;font-variant-numeric:tabular-nums}
+.stat-cap{font-size:12px;color:var(--ink2)}
+.stat-mini{margin-left:auto;text-align:center;min-width:56px}
+.stat-mini b{display:block;font-size:20px;color:var(--red)}
+.stat-mini span{font-size:11px;color:var(--ink2)}
+.stat-title{font-size:13px;color:var(--red);margin:14px 4px 8px;font-weight:600}
+.stat-row{margin:0 4px 10px}
+.stat-row-h{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:4px}
+.stat-track{height:7px;background:#e5dcc8;border-radius:6px;overflow:hidden}
+.stat-track i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#7ba07f);transition:width .35s}
+.dist{display:flex;gap:8px;flex-wrap:wrap;padding:0 4px 8px}
+.dist>div{flex:1;min-width:60px;text-align:center;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 2px}
+.dist b{display:block;font-size:18px;color:var(--brown)}
+.dist span{font-size:11px;color:var(--ink2)}
+
+.hint{text-align:center;color:#a99a80;font-size:11px;margin-top:16px;line-height:1.9}
+.hint b{color:var(--red-soft)}
+.empty{text-align:center;color:var(--ink2);padding:60px 20px;font-size:15px}
+
+/* ===== 全屏沉浸模式 ===== */
+.fs-ui{display:none}
+body.fs-mode .fs-ui{display:flex}
+body.fs-mode{overflow:hidden}
+body.fs-mode header,body.fs-mode .cats,body.fs-mode .tools,body.fs-mode .controls,
+body.fs-mode .progress,body.fs-mode .bar,body.fs-mode .hint,body.fs-mode .drawer{display:none!important}
+body.fs-mode .stage{
+  position:fixed;inset:0;z-index:100;margin:0;
+  background:radial-gradient(circle at 50% -10%,#4a3a28,#221a12 60%,#15100b);
+  padding:74px 16px 92px;display:flex;align-items:center;justify-content:center;
+}
+body.fs-mode .flashcard{width:min(94vw,640px);height:100%;max-height:660px}
+body.fs-mode .face{box-shadow:0 18px 50px rgba(0,0,0,.45);border-color:#8a724f}
+body.fs-mode .face:before{border-color:rgba(212,167,44,.22)}
+body.fs-mode .q{font-size:calc(var(--fs-q) + 2px)}
+body.fs-mode .a{font-size:calc(var(--fs-a) + 1px);color:#3a2f22;touch-action:pan-y}
+body.fs-mode .front{background:#fdfaf1}
+body.fs-mode .back{background:#fbf4e5}
+body.fs-mode .foot{display:none}   /* 全屏下隐藏卡内提示，避免与底部手势栏重叠 */
+.fs-ui.top{position:absolute;top:0;left:0;right:0;height:64px;padding:0 18px;
+  justify-content:space-between;align-items:center;color:#ead9bd;font-size:14px;
+  padding-top:env(safe-area-inset-top)}
+.fs-left{display:flex;align-items:center;gap:10px;min-width:0}
+.fs-ui.top .fs-prog{font-variant-numeric:tabular-nums;letter-spacing:.5px;white-space:nowrap}
+.fs-ui.top .fs-prog b{color:#e0b24a}
+.fs-nav{width:32px;height:32px;border-radius:50%;border:1px solid rgba(234,217,189,.45);
+  background:rgba(0,0,0,.25);color:#ead9bd;font-size:20px;cursor:pointer;line-height:1;user-select:none;flex:0 0 auto}
+.fs-actions{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+.fs-x,.fs-master,.fs-forgot{width:36px;height:36px;border-radius:50%;
+  background:rgba(0,0,0,.25);color:#ead9bd;font-size:19px;cursor:pointer;line-height:1;user-select:none}
+.fs-x{border:1px solid rgba(234,217,189,.45)}
+.fs-master{border:1px solid rgba(120,190,130,.6);color:#9ccc9f}
+.fs-master.done{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 0 14px rgba(120,190,130,.5)}
+.fs-forgot{border:1px solid rgba(201,138,58,.6);color:#e0b24a;display:none}
+body.review-mode .fs-forgot{display:block}
+.fs-ui.bottom{position:absolute;bottom:0;left:0;right:0;padding:0 12px 18px;
+  grid-template-columns:repeat(3,1fr);gap:7px 6px;
+  color:#b9a98d;font-size:12px;text-align:center;
+  padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+body.fs-mode .fs-ui.bottom{display:grid}
+.fs-ui.bottom span{white-space:nowrap}
+.fs-ui.bottom em{font-style:normal;color:#e0b24a}
+
+/* 提示气泡 */
+.toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,14px);z-index:300;
+  background:rgba(28,20,12,.94);color:#fff;padding:11px 22px;border-radius:26px;font-size:14px;
+  opacity:0;pointer-events:none;transition:.25s;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 长按操作面板 */
+.act-mask{position:fixed;inset:0;background:rgba(26,18,10,.55);z-index:400;display:none;
+  align-items:flex-end;justify-content:center;touch-action:none}
+.act-mask.show{display:flex}
+.act-sheet{width:100%;max-width:760px;background:var(--paper2);border-radius:20px 20px 0 0;
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 34px rgba(0,0,0,.3);
+  animation:sheetUp .26s cubic-bezier(.2,.8,.2,1);max-height:82vh;overflow-y:auto}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.act-head{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 12px}
+.act-head h3{margin:0;font-size:16px;color:var(--red)}
+.act-head .sub{font-size:12px;color:var(--ink2)}
+.act-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.act{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 4px;
+  text-align:center;cursor:pointer;user-select:none;transition:.15s;min-height:66px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.act:active{transform:scale(.95)}
+.act .ic{font-size:22px;line-height:1}
+.act .tx{font-size:12px;color:var(--ink2)}
+.act.hi{border-color:var(--green);background:rgba(78,122,82,.08)}
+.act.hi .tx{color:var(--green)}
+.act-sep{font-size:12px;color:var(--red);margin:14px 2px 8px;border-top:1px dashed var(--line);padding-top:12px}
+.act-close{margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:var(--red);color:#fff;font-size:15px;cursor:pointer}
+
+@media(max-width:480px){
+  header h1{font-size:22px}
+  .flashcard{height:340px}
+  .face{padding:20px 18px 14px}
+  body.fs-mode .stage{padding:66px 12px 88px}
+  body.fs-mode .flashcard{height:100%}
+  .fs-ui.top{gap:6px}
+  .fs-left{gap:6px}
+  .fs-ui.top .fs-prog{font-size:12px}
+  .stats{gap:12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>中观学习闪卡<span class="seal">缘起性空</span></h1>
+    <p>依据《中观学习资料整理 1》编排 · 间隔重复记忆</p>
+    <div class="stats">
+      <span><b id="totalN">0</b> 张卡片</span>
+      <span><b id="masteredN">0</b> 已掌握</span>
+      <span class="due"><b id="dueN">0</b> 待复习</span>
+      <span><b id="favN">0</b> 已收藏</span>
+      <span><b id="catN">0</b> 个分类</span>
+    </div>
+  </header>
+
+  <div class="cats" id="cats"></div>
+
+  <div class="tools">
+    <div class="search"><input id="search" placeholder="搜索问题或答案关键词…" autocomplete="off"></div>
+    <div class="fontctl">
+      <span class="fc-label">字号</span>
+      <span class="fc-btn" id="fontMinus">A−</span>
+      <span class="fc-val" id="fontLabel">标准</span>
+      <span class="fc-btn" id="fontPlus">A+</span>
+    </div>
+    <div class="tbtn" id="randBtn" title="随机排序">🔀 随机</div>
+    <div class="tbtn" id="unmasteredBtn" title="只看未完全掌握">◌ 未掌握</div>
+    <div class="tbtn" id="masteredBtn" title="只看已掌握">✓ 已掌握</div>
+    <div class="tbtn" id="reviewBtn" title="只看待复习">⏰ 待复习</div>
+    <div class="tbtn" id="favBtn" title="只看收藏">★ 收藏</div>
+    <div class="tbtn" id="statBtn" title="学习统计">📊 统计</div>
+    <div class="tbtn" id="exportBtn" title="导出进度">⬇ 导出</div>
+    <div class="tbtn" id="importBtn" title="导入进度">⬆ 导入</div>
+    <div class="tbtn" id="listBtn" title="卡片清单">☰ 清单</div>
+    <div class="tbtn hl" id="fsBtn" title="全屏沉浸模式">⛶ 全屏模式</div>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="flashcard" id="fc">
+      <div class="fav-star" id="favStar">★</div>
+      <div class="master-pop" id="masterPop">✓</div>
+      <div class="card-inner" id="ci">
+        <div class="face front">
+          <div class="meta"><span class="tag" id="fTag"></span><span class="lvchip" id="fLv"></span></div>
+          <div class="q serif" id="fQ"></div>
+          <div class="foot"><span id="fIdx"></span><span class="tap">轻点翻面 · 左滑掌握 · 长按更多</span></div>
+        </div>
+        <div class="face back">
+          <div class="meta"><span class="tag" id="bTag"></span><span class="lvchip" id="bLv"></span></div>
+          <div class="a serif" id="bA"></div>
+          <div class="foot"><span id="bSrc"></span><span class="tap">轻点返回 · 左滑掌握 · 长按更多 · 长答案可上下滚动</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fs-ui top" id="fsTop">
+      <div class="fs-left">
+        <button class="fs-nav" id="fsPrev" title="上一张">‹</button>
+        <div class="fs-prog" id="fsProg">第 1 / 1 张 · <b>✓ 0</b> <b>★ 0</b></div>
+        <button class="fs-nav" id="fsNext" title="下一张">›</button>
+      </div>
+      <div class="fs-actions">
+        <button class="fs-forgot" id="fsForgot" title="忘了（复习模式）">↺</button>
+        <button class="fs-master" id="fsMaster" title="掌握（双击卡片 / M）">✓</button>
+        <button class="fs-x" id="fsExit" title="退出全屏（Esc）">✕</button>
+      </div>
+    </div>
+    <div class="fs-ui bottom" id="fsBottom">
+      <span><em>上滑</em> 下一张</span><span><em>下滑</em> 上一张</span>
+      <span><em>轻点</em> 翻面</span><span><em>左滑</em> 掌握</span>
+      <span><em>右滑</em> 收藏</span><span><em>长按</em> 更多</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="cbtn" id="prevBtn" title="上一张（←）">‹</div>
+    <div class="cbtn main" id="flipBtn" title="翻面（空格）">翻面</div>
+    <div class="cbtn" id="nextBtn" title="下一张（→）">›</div>
+    <button class="master" id="masterBtn">✓ 已掌握</button>
+    <button class="master review-only forgot" id="forgotBtn">↺ 忘了</button>
+  </div>
+
+  <div class="progress" id="prog"></div>
+  <div class="bar"><i id="barI"></i></div>
+
+  <div class="hint">
+    <b>搜索</b>：实时匹配当前分类内的问题与答案，可与筛选叠加<br>
+    <b>筛选</b>：分类 + 未掌握 / 已掌握 / 待复习 / 收藏可叠加；未掌握与已掌握互斥<br>
+    <b>间隔重复</b>：标记后按 生疏10分 → 初识1天 → 熟悉3天 → 掌握7天 安排复习，到期进入「待复习」<br>
+    <b>手机手势</b>：<b>轻点</b>翻面 · <b>左滑</b>掌握 · <b>右滑</b>切卡 · <b>长按</b>弹出功能菜单（收藏/分享/熟练度/复习等）<br>
+    <b>全屏手势</b>：<b>上下滑</b>切卡 · <b>左滑</b>掌握 · <b>右滑</b>收藏 · <b>长按</b>菜单；答案区上下滑滚动长文，用顶栏 ‹ › 切卡<br>
+    <b>键盘</b>：<b>← →</b> 切换 · <b>空格</b> 翻面 · <b>M</b> 掌握 · <b>F</b> 全屏 · <b>Esc</b> 退出<br>
+    <b>备份</b>：「导出 / 导入」可迁移掌握、收藏与字号数据（JSON）<br>
+    进度自动保存在本机 · 资料源自《中观学习资料整理 1》
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="sheet">
+    <h3>卡片清单 <span id="listCount" style="font-size:13px;color:#8a7c66;font-weight:400"></span></h3>
+    <div class="list" id="list"></div>
+    <button class="close" id="closeList">关闭</button>
+  </div>
+</div>
+
+<div class="drawer" id="statDrawer">
+  <div class="sheet">
+    <h3>学习统计</h3>
+    <div class="list" id="statBody"></div>
+    <button class="close" id="closeStat">关闭</button>
+  </div>
+</div>
+
+<div class="act-mask" id="actMask" onclick="if(event.target===this)closeSheet()">
+  <div class="act-sheet">
+    <div class="act-head"><h3>卡片操作</h3><span class="sub" id="actSub"></span></div>
+    <div class="act-grid">
+      <div class="act" data-act="master"><span class="ic">✓</span><span class="tx">掌握</span></div>
+      <div class="act" data-act="forgot"><span class="ic">↺</span><span class="tx">忘了</span></div>
+      <div class="act" data-act="fav"><span class="ic">★</span><span class="tx">收藏</span></div>
+      <div class="act" data-act="share"><span class="ic">↗</span><span class="tx">分享</span></div>
+    </div>
+    <div class="act-sep">直接设置熟练度</div>
+    <div class="act-grid">
+      <div class="act lvopt" data-lv="0"><span class="ic">◌</span><span class="tx">生疏</span></div>
+      <div class="act lvopt" data-lv="1"><span class="ic">◔</span><span class="tx">初识</span></div>
+      <div class="act lvopt" data-lv="2"><span class="ic">◕</span><span class="tx">熟悉</span></div>
+      <div class="act lvopt" data-lv="3"><span class="ic">●</span><span class="tx">掌握</span></div>
+    </div>
+    <div class="act-sep">导航与其他</div>
+    <div class="act-grid">
+      <div class="act" data-act="prev"><span class="ic">‹</span><span class="tx">上一张</span></div>
+      <div class="act" data-act="next"><span class="ic">›</span><span class="tx">下一张</span></div>
+      <div class="act" data-act="flip"><span class="ic">⇄</span><span class="tx">翻面</span></div>
+      <div class="act" data-act="due"><span class="ic">⏰</span><span class="tx">加入复习</span></div>
+    </div>
+    <button class="act-close" id="actClose">关闭</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 统一数据层：熟练度 + 复习到期时间 ============ */
+const ALL = [{"category": "背诵 · 金刚经", "front": "《金刚经》中「一切有为法」的著名偈颂是什么？", "back": "一切有为法，如梦幻泡影，如露亦如电，应作如是观。", "source": "P2", "id": 0}, {"category": "背诵 · 金刚经", "front": "《金刚经》中关于「以色见我、以音声求我」的偈颂？", "back": "若以色见我，以音声求我，是人行邪道，不能见如来。", "source": "P2", "id": 1}, {"category": "背诵 · 金刚经", "front": "《金刚经》中「凡所有相」一偈？", "back": "凡所有相，皆是虚妄；若见诸相非相，即见如来。", "source": "P2", "id": 2}, {"category": "背诵 · 金刚经", "front": "《金刚经》中如何解释「如来」？", "back": "如来者，无所从来，亦无所去，故名如来。", "source": "P2", "id": 3}, {"category": "背诵 · 中论", "front": "《中论》著名的「八不」偈（含礼赞）？", "back": "不生亦不灭，不常亦不断，不一亦不异，不来亦不出；\n能说是因缘，善灭诸戏论，我稽首礼佛，诸说中第一。", "source": "P2", "id": 4}, {"category": "背诵 · 中论", "front": "《中论》「众因缘生法」一偈（缘起性空）？", "back": "众因缘生法，我说即是空，亦为是假名，亦是中道义；\n未曾有一法，不从因缘生，是故一切法，无不是空者。", "source": "P2", "id": 5}, {"category": "背诵 · 中论", "front": "《中论》「诸法不自生」一偈（四不生）？", "back": "诸法不自生，亦不从他生，不共不无因，是故知无生。", "source": "P2", "id": 6}, {"category": "背诵 · 中论", "front": "《中论》「以有空义故」一偈？", "back": "以有空义故，一切法得成；若无空义者，一切则不成。", "source": "P3", "id": 7}, {"category": "背诵 · 中论", "front": "《中论》「大圣说空法」一偈？", "back": "大圣说空法，为离诸见故；若复见有空，诸佛所不化。", "source": "P3", "id": 8}, {"category": "背诵 · 中论", "front": "《中论》结尾礼赞偈？", "back": "瞿昙大圣主，怜悯说是法，悉断一切见，我今稽首礼。", "source": "P3", "id": 9}, {"category": "五大因 · 总纲", "front": "中观「五大因」是哪五个？", "back": "金刚屑因、破有无生因、离一多因、破四句生因、大缘起因。\n（这是抉择诸法无自性、缘起性空的五种推理）", "source": "P4", "id": 10}, {"category": "五大因 · 总纲", "front": "五大因各自的观察角度是什么？（《入智之门》）", "back": "于因观察——金刚屑因；\n于果观察——破有无生因；\n于体（本体）观察——离一多因；\n于一切观察——大缘起因；\n对因和果同时观察——破四句生因。", "source": "P18", "id": 11}, {"category": "五大因 · 总纲", "front": "为什么说有「共同四大因」之说？", "back": "《入智之门》：归纳而言，破四句生因可摄于金刚屑因，如此即共同四因。", "source": "P17", "id": 12}, {"category": "五大因 · 总纲", "front": "五大因的一句话总括？", "back": "金刚屑因——因上破四生；\n破有无生因——果上破实生；\n离一多因——本体上破一和多；\n破四句生因——因果关系中破实有生；\n大缘起因——缘起故空、空故缘起，总摄一切。", "source": "P7", "id": 13}, {"category": "五大因 · 总纲", "front": "为何大缘起因被称为「理中之王 / 正理之王」？", "back": "前四因偏重从某一角度破实有；大缘起因把「空性」和「缘起显现」统一起来，同时对诸法的因、体、果抉择，摄尽前四因，是中观最究竟的正理。", "source": "P8 / P39", "id": 14}, {"category": "五大因 · 总纲", "front": "五大因主要由哪个中观派别常说？", "back": "藏传中观应成派（应成派与自续派有共同五大因）。", "source": "P4 / P17", "id": 15}, {"category": "五大因 · 金刚屑因", "front": "金刚屑因从何处破？核心偈是什么？", "back": "从「生因」上破，抉择因无自性。\n核心偈：诸法不自生，亦不从他生，不共不无因，是故知无生。", "source": "P4 / P18", "id": 16}, {"category": "五大因 · 金刚屑因", "front": "金刚屑因把「生」穷尽为哪四边？", "back": "自生、他生、共生（自他和合）、无因生。\n（约三千年前各宗派承许的「生」不外乎这四边，此外再无其他方式）", "source": "P18-19", "id": 17}, {"category": "五大因 · 金刚屑因", "front": "四边生的数量为何决定为四？", "back": "所谓的「生」，或观待因，或不观待因：不观待因即无因生；若观待因，因果一体是自生，因果他体是他生，二者共同承认是共生。此外更无其他方式。", "source": "P19", "id": 18}, {"category": "五大因 · 金刚屑因", "front": "四边生各有何过失？", "back": "自生——无义生、无穷生；\n他生——「是因非因产生一切、是果非果」的过失；\n共生——自生、他生的过失叠加；\n无因生——现量见者应成不能见、不能见者应成现量见。", "source": "P19", "id": 19}, {"category": "五大因 · 金刚屑因", "front": "为何叫「金刚屑因」？", "back": "此因抉择因无自性，如金刚杵一般，能把妄计四边生的邪见山王碎为微尘（屑），故以比喻得名。", "source": "P18", "id": 20}, {"category": "五大因 · 金刚屑因", "front": "金刚屑因的通俗比喻？", "back": "梦中生子：梦里妻子生孩子——自生则本在母体再生无意义；他生则凭空冒出因果乱；共生两过失叠加；无因生则梦里应随时生无数孩子。四边皆不成立，故只是显现，非实有地「生」。", "source": "P9", "id": 21}, {"category": "五大因 · 金刚屑因", "front": "金刚屑因的出处有哪些？", "back": "《佛说稻秆经》《中论》《入中论》《掌珍论》等。", "source": "P18", "id": 22}, {"category": "五大因 · 破有无生因", "front": "破有无生因观察什么？「有无生」指什么？", "back": "观察「果」。「有无生」指果已有而生、先无后生（含「正生/正在形成中」），逐一遮破此的正理即破有无生因。", "source": "P5 / P20", "id": 23}, {"category": "五大因 · 破有无生因", "front": "执「果在因位已有」有何过失？", "back": "果已存在就不必再生，造作徒劳。如执果先有，建造宫室、房舍、庄严柱子等都成唐捐。", "source": "P20", "id": 24}, {"category": "五大因 · 破有无生因", "front": "执「果先无后生」为何不成立？", "back": "要以因生果，必定要对果作一种作业；若因对果什么也没作，「以因生果」的名与义都不存在。因对果作业只有「因果同时」和「因先果后」两种，二者皆不合理。", "source": "P21", "id": 25}, {"category": "五大因 · 破有无生因", "front": "因果同时、因先果后为何都不合理？", "back": "因果同时——果未成立时因也不成立，无能生的作者；因成立时果已成立，不必再作。\n因先果后——果尚无（是无者），「无」不能成为利益损害的依处，因无法对其作业，且因果未接触，全无关系。", "source": "P21", "id": 26}, {"category": "五大因 · 破有无生因", "front": "破有无生因的通俗比喻与摄义？", "back": "比喻：陶瓶（泥团里有无瓶）、幻化象马（无来无去，唯心愚痴，实则无所住）。\n摄义：种种有事显现无实有，远离自性有无生故；唯有「有如是因的显现，就生如是果的显现」，仅安立「缘起生」之名。", "source": "P9-10 / P22-23", "id": 27}, {"category": "五大因 · 离一多因", "front": "离一多因观察什么？「一多」指什么？", "back": "观察诸法本体。诸法若有实体，只有一体或多体两种情况；遮破一体、多体的正理即离一多因。", "source": "P5 / P26", "id": 28}, {"category": "五大因 · 离一多因", "front": "离一多因破一破多的次第？", "back": "先破「一」，再破「多」；因「多」由「一」组成，离「一」无「多」，故重点在破「一」。破「一」时先破粗、再破细，重点是遮破胜义中实有的无分微尘和无分刹那。", "source": "P28", "id": 29}, {"category": "五大因 · 离一多因", "front": "如何破「无分微尘」实有？", "back": "于一个无分微尘的东、西、南、北、上、下六方各放一无分微尘：中尘与六尘相对，则中尘可分为六面（成有分）；若不相对，则六尘与中尘成为一体，无法堆成粗大色法。故极微尘胜义中不可得。", "source": "P28", "id": 30}, {"category": "五大因 · 离一多因", "front": "如何破「无分刹那」实有？", "back": "观察相邻两刹那：若接触（部分接触则有接触/不接触两部分成有分；全分接触则融合为一无法形成相续）；若不接触则中间有空白段，再观察空白段接触与否仍推出可分。故无分刹那胜义中不存在。", "source": "P28-29", "id": 31}, {"category": "五大因 · 离一多因", "front": "离一多因的比喻与摄义？", "back": "比喻：毛衣（分解为毛线、毛尘、极微，最终消失如虚空）、芭蕉（空无实体）、水中月。\n摄义：诸法远离一体、多体，自性本空。", "source": "P27 / P35", "id": 32}, {"category": "五大因 · 离一多因", "front": "中观宗在名言中是否承认无分微尘、无分刹那？", "back": "承认。胜义观察下不成立，但名言中随同有部、经部，须承认极微尘和无分刹那作为色法、时间安立的基础；不能以胜义观察否定名言。", "source": "P31 / P36", "id": 33}, {"category": "五大因 · 破四句生因", "front": "破四句生因观察什么？「四句生」指哪四句？", "back": "同时观察因与果。「四句生」是以实有因生实有果的四种方式：多因生一果、多因生多果、一因生多果、一因生一果。", "source": "P6 / P23", "id": 34}, {"category": "五大因 · 破四句生因", "front": "《入智之门》如何归纳破四句的过失？", "back": "多因生一果——果应成独一、无分实有一体不成立；\n多因生多果——不成「多因生一果」的作业，纵聚多因亦无意义；\n一因生多果——无分的一因不存在，且独一因素永不生果；\n一因生一果——与「众缘聚合能生诸果」直接相违。", "source": "P25", "id": 35}, {"category": "五大因 · 破四句生因", "front": "破四句生因的摄义？", "back": "因果之缘起离实有一故无异体，除假立的一体、异体外，真实义中无有生；诸法无极微尘许的堪忍自体，如梦境般虚妄无实。", "source": "P26", "id": 36}, {"category": "五大因 · 破四句生因", "front": "破四句生因的出处？", "back": "智藏论师《二谛论》、全知麦彭仁波切《入智之门》等。", "source": "P23", "id": 37}, {"category": "五大因 · 破四句生因", "front": "破四句生因的通俗比喻？", "back": "灯光与黑暗：一灯灭一暗／灭多暗、多灯灭一暗／灭多暗，因果数量皆对不上；实为缘起上的此消彼长，非两个实有法在「打架」。烦恼与智慧、染污与清净亦然。", "source": "P11", "id": 38}, {"category": "五大因 · 大缘起因", "front": "大缘起因对诸法的哪些方面作抉择？", "back": "对诸法的因、体、果都作抉择，是总摄一切的正理之王。", "source": "P38", "id": 39}, {"category": "五大因 · 大缘起因", "front": "大缘起因最核心的一句？", "back": "若法是缘起，彼即无自性；若法无自性，即说是空性。（缘起故空，空故缘起）", "source": "P7 / P39", "id": 40}, {"category": "五大因 · 大缘起因", "front": "何谓「缘起」？（《入中论》）", "back": "缘起的自相为因缘和合——所有缘起法以和合为相。如种子为因、水、土等为缘，因缘和合时产生果实；果实是缘起法，不是非因缘和合的孤立法。", "source": "P38", "id": 41}, {"category": "五大因 · 大缘起因", "front": "大缘起因如何同时破常边与断边？", "back": "缘起故空——破实有（常边）；空故能缘起——破断灭（断边）。故称一切理证之王。", "source": "P7", "id": 42}, {"category": "五大因 · 大缘起因", "front": "大缘起因的出处？", "back": "《龙王请问经》《无热恼请问经》《中论》《六十正理论》《入中论》等。", "source": "P37", "id": 43}, {"category": "五大因 · 大缘起因", "front": "大缘起因的通俗比喻？", "back": "镜中像 / 水中月：依赖镜面、光线、外物、距离等因缘才有像显现；依赖因缘故无自性（空），但缘具足时又清楚显现（如幻有）。不是实有，也不是完全没有。", "source": "P11-12 / P40", "id": 44}, {"category": "五大因 · 大缘起因", "front": "大缘起因抉择「缘起生即无生」的三步？", "back": "① 一切有为、无为法的自性都是观待因缘或假立，无一法不观待因缘；\n② 自性成立与观待因缘相违（性为无作、不待异法成），故由缘起定无自性；\n③ 观待因缘而生者胜义中唯是无生（因缘和合中有果、无果皆不能生果）。", "source": "P40-44", "id": 45}, {"category": "核心概念辨析", "front": "中观「一句话总纲」？", "back": "缘起故空，空故缘起；空即是中道，中道即二谛；破一切实有见，不坏如幻缘起。", "source": "P55", "id": 46}, {"category": "核心概念辨析", "front": "三个核心是什么？", "back": "缘起——一切法依因而起，无独立自体；\n空性——无自性性，不是虚无，不是断灭；\n中道——有无双泯，不堕常见、断见，不执有、不执空。", "source": "P55", "id": 47}, {"category": "核心概念辨析", "front": "「自性」的定义？", "back": "独立、不待因缘、体性如一、不变（自体独立而不待因缘，体性如一而无有变异）。", "source": "P56 / P48", "id": 48}, {"category": "核心概念辨析", "front": "「言说自性」与「离言自性」的区别？", "back": "言说自性——凡夫依名言执为实有的自体，是龙树所破；\n离言自性——诸法实相，超越名言，相当于空性。", "source": "P47 / P56", "id": 49}, {"category": "核心概念辨析", "front": "空性是不是「什么都没有」？", "back": "不是。空性是一切法无自性、无自性性，不是虚无、不是断灭；正因「以有空义故，一切法得成」。", "source": "P56 / P58", "id": 50}, {"category": "核心概念辨析", "front": "龙树语境中「缘起」与「缘生法」如何区分？", "back": "缘起即空性、是无生、是诸法的离言实相；\n缘生法是所生，是空无自性的言说戏论。\n区分二者，龙树才能高举「缘起」旗帜的同时，破斥缘生法及因缘果报的存在性。", "source": "P51", "id": 51}, {"category": "核心概念辨析", "front": "世俗谛与胜义谛？", "back": "世俗谛——世人约定俗成的颠倒见，言说可表；\n胜义谛——圣者如实见，离言真实，却还须通过世俗言说向众生解说，引其悟入。", "source": "P53 / P56", "id": 52}, {"category": "核心概念辨析", "front": "四谛、三宝、因果等在中观中如何安立？", "back": "都是假托施设的名言，有破妄显真的效用；依胜义空性才能合理运用世俗言说、善巧铺设应机教法。若依名执实地理解则生「空性破四谛」等烦扰。", "source": "P53 / P57", "id": 53}, {"category": "核心概念辨析", "front": "什么是「顽空」？", "back": "执空性为有物（把空当成另一个实体）即顽空。举空性的概念本为破除一切实有见，连「空性」之名也无对应实体；龙树的中道是有无双泯，比顽空的否定更彻底。", "source": "P52 / P57", "id": 54}, {"category": "核心概念辨析", "front": "方法论「归谬否定」的两个范式？", "back": "① 若 p 则 q，非 q 则非 p；\n② 若 p 则 q，若 q 则非 p。\n它是超越性的，不是反证——破一面不等于立反面，而往往同时否定正反两面：否定「有」不等于承认「无」，而是非有非无。", "source": "P47-48 / P56", "id": 55}, {"category": "中论颂导读 · 主要思想", "front": "《中论颂》的主要立论途径？", "back": "归谬否定（prasajya-pratisedha）：基于敌方主张进行推导，得出敌方不能认可或与其主张直接矛盾的结论，从而彻底否定敌方主张。它是超越性的，不是逻辑学中的反证。", "source": "P47", "id": 56}, {"category": "中论颂导读 · 主要思想", "front": "龙树所破的「自性」特指什么？", "back": "特指凡夫所知世界中的「言说自性」；他所主张的「空性」，则相当于诸法实相的「离言自性」。", "source": "P47", "id": 57}, {"category": "中论颂导读 · 主要思想", "front": "何谓「循名执实」？为何是关键？", "back": "一切法即一切名言（名称、概念、范畴），其对象就是自性；名言必有明确所指（空间边界清晰、时间恒定持续），否则无可标定。众生认识世界都自觉不自觉地「循名执实」——这是理解龙树立论的关键。", "source": "P48-49", "id": 58}, {"category": "中论颂导读 · 主要思想", "front": "小乘部派如何建立「人无我」？", "back": "将主客观世界分析为一系列范畴，主张每一范畴皆有自性，以因果关系组织起来描述世界的结构和运转；再分析所有范畴都不是「我」来建立人无我。", "source": "P49", "id": 59}, {"category": "中论颂导读 · 主要思想", "front": "《中论颂》如何归谬破斥「言说自性」？", "back": "依照「有其名必有其体」的预设推导，必然产生一系列归谬，证明最初预设不成立；进而推广得出一切名言皆无对应自体的结论，即「一切法空，唯是名言」。", "source": "P49", "id": 60}, {"category": "中论颂导读 · 主要思想", "front": "据《中论颂》第15品，自性与存在是何关系？", "back": "自性是存在的基础；存在就是有自性；无自性即毫不存在；事物不可能在无自性的同时又是存在。故龙树指出：凡夫见闻的一切事物皆不存在。", "source": "P50", "id": 61}, {"category": "中论颂导读 · 主要思想", "front": "空性的要点？", "back": "空性是世界的普遍性、一切法的终极真实，超越名言能诠的境界，不可妄论生灭、断常、一多，是龙树的根本主张；龙树在《回诤论》《广破论》中自称「说空性者」。", "source": "P50", "id": 62}, {"category": "中论颂导读 · 主要思想", "front": "阿含经中「缘起」与「缘生法」的定义？", "back": "缘起——「此有故彼起」，以十二因缘相生解释，偏重普遍规律性的描述；\n缘生法——无明、行等由因缘生起的事物。", "source": "P51", "id": 63}, {"category": "中论颂导读 · 主要思想", "front": "《中论颂》如何将「缘起」导向「空性」？", "back": "若是缘生法，则有生灭变化而无自性；若无自性，则是空无所有。即缘起＝无自性性＝空性。把缘起从因缘生灭的表面现象延伸至无自性性的本质，由「生」导出「无生」。", "source": "P51", "id": 64}, {"category": "中论颂导读 · 主要思想", "front": "龙树「缘起」概念的实质？", "back": "实为「空性」的代称，唯取「缘起」二字的归谬义——实则无缘无起、无有少法依缘而起；由此实现共许的「缘起」与不共许的「空性」的对接。", "source": "P51", "id": 65}, {"category": "中论颂导读 · 主要思想", "front": "《中论颂》如何定义「中道」？", "back": "离有无二边即是中道。有边、无边都是以自性或实有为基础的见解：认为事物存在是常见病，先有后无是断见，执有正是执无的基础。一切法空无自性，无所谓有、无可否定，无所谓无、不堕二边，故空性就是中道。", "source": "P52", "id": 66}, {"category": "中论颂导读 · 主要思想", "front": "为何说「顽空尚执空，龙树的否定更彻底」？", "back": "龙树从没有以肯定缘生法或假名有的方式去断离无边以免顽空的指责；他的中道不是折边取中，而是有无双泯——连空性之名也无对应实体。", "source": "P52", "id": 67}, {"category": "中论颂导读 · 主要思想", "front": "龙树如何以「二谛」回应「破四谛、谤三宝、坏因果」的指责？", "back": "以二谛配合空性：世俗谛言说可表，胜义谛离言真实但须依世俗言说解说；四谛等是假托施设的名言，有破妄显真效用。若依名执实地理解空性与四谛，才生「空性破四谛」等烦扰。", "source": "P53", "id": 68}, {"category": "中论颂导读 · 主要思想", "front": "《中论颂》主要思想的七点概括？", "back": "① 方法：归谬否定；\n② 所破：言说自性／循名执实；\n③ 结论：一切法空、无自性；\n④ 空性：终极真实、普遍性；\n⑤ 缘起：空性之代称，由「生」导出「无生」；\n⑥ 中道：有无双泯，不堕二边；\n⑦ 二谛：依世俗言说，导向胜义离言真实。", "source": "P54", "id": 69}, {"category": "中论颂导读 · 主要思想", "front": "术语梵文对照（一）：自性、言说自性、离言自性、空性、无自性、无自性性？", "back": "自性 svabhava；\n言说自性 abhilapya-svabhava；\n离言自性 nirabhilapya-svabhava；\n空性 sunyata；\n无自性 nihsvabhava；\n无自性性 nihsvabhavatva（空性的同义表述）。", "source": "P54-55", "id": 70}, {"category": "中论颂导读 · 主要思想", "front": "术语梵文对照（二）：缘起、缘生法、无生、世俗谛、胜义谛、名言？", "back": "缘起 pratityasamutpada；\n缘生法 pratityasamutpanna；\n无生 anutpanna；\n世俗谛 samvrtisatya；\n胜义谛 paramarthasatya；\n名言 nama / namamatra（唯是名言）。", "source": "P55", "id": 71}, {"category": "落到「我」的观修", "front": "用五大因照「我」，总的关键结论是什么？", "back": "「我」既非身体、非心念、非「身体＋心念」的组合，找不到一个独立、不变、实有的「我」；但「我」又不是完全没有——照样吃饭、走路、疼、开心、做决定，这就是「无我而显我」的缘起如幻。", "source": "P12", "id": 72}, {"category": "落到「我」的观修", "front": "金刚屑因看「我」——自、他、共、无因四生？", "back": "自生——若「我」早就完整存在，投胎、成长、学习只是拿出已有的「我」，且不该还能改变性格观念；\n他生——同父母兄弟姐妹性格命运差那么多；\n共生——两过失叠加；\n无因生——路边石头也该随机冒出「我」。\n结论：「我」是无数条件临时拼出的显现，如手机是「显」出来的。", "source": "P12-13", "id": 73}, {"category": "落到「我」的观修", "front": "破有无生因看「我」——投胎前「我」是有还是无？", "back": "已有——受精卵一开始就是「你」，不必发育；\n已无——精卵拼不出「你」，如沙子拼不出金子；\n正在形成中——一半有一半无，说不通。\n结论：「我」是因缘成熟时自然显现的「相续」，如河流——指不出哪滴水是恒河本体，但恒河明明在流。", "source": "P13", "id": 74}, {"category": "落到「我」的观修", "front": "离一多因看「我」——是一个还是一堆？", "back": "身体是我？剪甲、脱发、截肢「我」未少；心是我？昨天生气、今天后悔、明天释然，哪个是我；身体＋心？拆开后那个「2」在哪。\n结论：「我」是五蕴（色、受、想、行、识）临时和合的假名，无「我本体」。如车队——没有哪辆车叫「车队」，但车一辆接一辆就说「车队来了」。", "source": "P14", "id": 75}, {"category": "落到「我」的观修", "front": "破四句生因看「我」——「我」和五蕴谁生谁？", "back": "一身体生一我？身体每年换细胞「我」仍是「我」；一身体生多我？除非人格分裂，但那也是显现非实有；多心念生一我？心念刹那生灭，「我」该消失；多生多？因果乱成一团麻。\n结论：「我」是依缘假立的概念，如「筏」不是木头「生」出来的，是把木头绑一起临时叫它「筏」。", "source": "P14-15", "id": 76}, {"category": "落到「我」的观修", "front": "大缘起因看「我」——既然无我，为何「我」感觉这么真实？", "back": "因为依赖身体（神经、大脑）、心念（分别、执著）、环境（撞桌、被骂、失恋）、记忆（连接过去现在的「我」）；任一条件变，「我」的显现就变——失忆则「我」感断、深睡则「我」暂消、证空则「我」执松动。\n结论：完全依赖条件故无我，但条件在故清楚「感觉有个我」（如幻我）。", "source": "P15-16", "id": 77}, {"category": "落到「我」的观修", "front": "生气、焦虑、得意时的「扎心三问」？", "back": "① 这个「我」在哪儿？在心脏、大脑，还是「我的想法」里？\n② 这个「我」是同一个吗？三岁的「我」和现在的「我」是同一个吗？\n③ 如果没有「我」，这个情绪还能抓住谁？", "source": "P16", "id": 78}, {"category": "常见误区与掌握标准", "front": "误区一：把空性当成「没有」？", "back": "错。空是无自性，不是断灭。", "source": "P58", "id": 79}, {"category": "常见误区与掌握标准", "front": "误区二：把空性当成另一个实体？", "back": "错。执空为有物，即顽空。", "source": "P58", "id": 80}, {"category": "常见误区与掌握标准", "front": "误区三：认为中观破坏因果？", "back": "错。以有空义故，一切法得成。", "source": "P58", "id": 81}, {"category": "常见误区与掌握标准", "front": "误区四：认为无我即消灭「我」？", "back": "错。无我而显我，缘起如幻。", "source": "P58", "id": 82}, {"category": "常见误区与掌握标准", "front": "误区五：认为破自性就是破世俗名言？", "back": "错。所破是言说自性，不坏世俗假名。", "source": "P58", "id": 83}, {"category": "常见误区与掌握标准", "front": "掌握标准（能解释／区分／说明／运用／回答）？", "back": "能解释——为什么缘起即无自性、无自性即空；\n能区分——言说自性与离言自性、世俗谛与胜义谛；\n能说明——空性不是虚无、中道不是折中；\n能用——五大因破四边生、破有无、破一多、破四句；\n能回答——若一切空，因果、修行、解脱如何安立。", "source": "P59", "id": 84}, {"category": "常见误区与掌握标准", "front": "总结要点（五句）？", "back": "以缘起故空，以空故缘起；\n空即是中道，中道即二谛；\n破一切实有见，不坏如幻缘起；\n无我而显我，离言而假说；\n不执有，不执空，不堕二边，即是中观。", "source": "P59", "id": 85}, {"category": "中论核心法义 · 补充", "front": "中论「八不偈」的完整偈颂是什么？", "back": "不生亦不灭，不常亦不断，不一亦不异，不来亦不出；\n能说是因缘，善灭诸戏论，我稽首礼佛，诸说中第一。", "source": "补充材料", "id": 86}, {"category": "中论核心法义 · 补充", "front": "「八不」具体是哪八种边？", "back": "不生、不灭、不常、不断、不一、不异、不来、不出。即离生灭、常断、一异、来出四对边执。", "source": "补充材料", "id": 87}, {"category": "中论核心法义 · 补充", "front": "八不偈后半「能说是因缘，善灭诸戏论，我稽首礼佛，诸说中第一」表达什么？", "back": "佛陀依因缘（缘起）而说，善能息灭一切戏论；此为诸说中第一殊胜，故稽首礼敬。", "source": "补充材料", "id": 88}, {"category": "中论核心法义 · 补充", "front": "「二谛偈」的完整偈颂是什么？", "back": "诸佛依二谛，为众生说法，一以世俗谛，二第一义谛。\n若人不能知，分别于二谛，则于深佛法，不知真实义。", "source": "补充材料", "id": 89}, {"category": "中论核心法义 · 补充", "front": "「二谛」是哪二谛？", "back": "世俗谛与第一义谛（胜义谛）。诸佛依此二谛为众生说法。", "source": "补充材料", "id": 90}, {"category": "中论核心法义 · 补充", "front": "不通达二谛有什么过患？", "back": "若人不能了知、分别二谛，则于甚深佛法不知真实义。", "source": "补充材料", "id": 91}, {"category": "中论核心法义 · 补充", "front": "学修次第的四个阶段是什么？", "back": "空性 → 双运 → 离系 → 平等。", "source": "补充材料", "id": 92}, {"category": "中论核心法义 · 补充", "front": "痛苦的根源是什么？其根本又是什么？", "back": "痛苦来自贪嗔痴；其根本是执着。", "source": "补充材料", "id": 93}, {"category": "中论核心法义 · 补充", "front": "执着分为哪两类？各自的含义是什么？", "back": "我执：执着有「我」。\n法执：执着外境实有。", "source": "补充材料", "id": 94}, {"category": "中论核心法义 · 补充", "front": "《中观四百论》中关于我执与法执的偈颂是什么？", "back": "「于相续假法，恶见谓真常；积集假法中，邪执言实有。」\n——于相续假法执为真常是我执，于积集假法执为实有是法执。", "source": "补充材料", "id": 95}, {"category": "中论核心法义 · 补充", "front": "执着的根源是什么？如何对治？", "back": "执着的根源是无明；对治之道即以中观正见对治无明。", "source": "补充材料", "id": 96}, {"category": "中论核心法义 · 补充", "front": "对治无明的三个次第各断除什么？", "back": "闻思正见：抉择破遍计见，压伏粗分烦恼。\n见道：断遍计见，断粗分俱生。\n修道：断遍计习气，断细分俱生。", "source": "补充材料", "id": 97}, {"category": "中论核心法义 · 补充", "front": "闻思正见的三个要点是什么？", "back": "中观五大因、防顽空、明宗旨。", "source": "补充材料", "id": 98}, {"category": "中论核心法义 · 补充", "front": "金刚屑因（观因无自性）的所依、宗、因、喻是什么？", "back": "所依：《中论·观因缘品》「诸法不自生，亦不从他生，不共不无因，是故知无生。」\n宗：任一显现法（如芽），胜义中无实生。\n因：离自生、他生、共生、无因生四边故。\n喻：如梦境现起，非四边生。", "source": "补充材料", "id": 99}, {"category": "中论核心法义 · 补充", "front": "破有无生因（观果无自性）的所依、宗、因、喻是什么？", "back": "所依：《中论·观因缘品》「果先于缘中，有无俱不可；先无为谁缘？先有何用缘？」\n《中论·观因果品》「若果定有性，因为何所生？若果定无性，因为何所生？」\n宗：任一果法，胜义中实无生。\n因：因位中有则不生、无则不生、有无俱非亦不生故。\n喻：如石女儿，未生故永不生；已生瓶不复更生。", "source": "补充材料", "id": 100}, {"category": "中论核心法义 · 补充", "front": "离一多因（观体无自性）的所依、宗、因、喻是什么？", "back": "所依：《中论》「不一亦不异」；《中观庄严论颂》「自他所说法，此等真实中，离一及多故，无性如影像。」\n宗：任一有法（如毛衣），胜义中无实体。\n因：实有法则应一或应多，今离一离多故。\n喻：如影像，非一非多而现。", "source": "补充材料", "id": 101}, {"category": "中论核心法义 · 补充", "front": "破四句生因（因果俱观）的所依、宗、因、喻是什么？", "back": "所依：《中论·观因果品》「云何因灭失，而能生于果？又若因在果，云何因生果？」\n《中观二谛论》「多因不作一果，多因不作多果，一因不作多果，一因不作一果。」\n宗：实有因生实有果，胜义中不成。\n因：一因生一果、一因生多果、多因生一果、多因生多果，四句皆不成故。\n喻：如幻师咒药，似生而非实生。", "source": "补充材料", "id": 102}, {"category": "中论核心法义 · 补充", "front": "大缘起因（观一切法无自性，总摄王因）的所依、宗、因、喻是什么？", "back": "所依：《中论·观四谛品》「众因缘生法，我说即是空，亦为是假名，亦是中道义。未曾有一法，不从因缘生，是故一切法，无不是空者。」\n宗：一切法，胜义中无自性、即是空。\n因：唯依缘起故（非自非他非共非无因）。\n喻：如镜中像，待面待镜待光而现，镜像无自性。", "source": "补充材料", "id": 103}, {"category": "中论核心法义 · 补充", "front": "五大因各自观察的角度是什么？", "back": "金刚屑因：观因无自性。\n破有无生因：观果无自性。\n离一多因：观体无自性。\n破四句生因：因果俱观。\n大缘起因：观一切法无自性（总摄王因）。", "source": "补充材料", "id": 104}, {"category": "中论核心法义 · 补充", "front": "防顽空的三首偈颂是什么？", "back": "① 以有空义故，一切法得成，若无空义者，一切则不成。\n② 大圣说空法，为离诸见故，若复见有空，诸佛所不化。\n③ 瞿昙大圣主，怜悯说是法，悉断一切见，我今稽首礼。", "source": "补充材料", "id": 105}, {"category": "中论核心法义 · 补充", "front": "「以有空义故，一切法得成，若无空义者，一切则不成」说明什么？", "back": "正因是空性，一切法才有成立的可能；若无空义，一切法皆不能成。空性非断灭，而是缘起成立的前提。", "source": "补充材料", "id": 106}, {"category": "中论核心法义 · 补充", "front": "「大圣说空法，为离诸见故，若复见有空，诸佛所不化」说明什么？", "back": "佛说空法是为令众生远离一切见执；若反而执著有个「空」见，诸佛亦无法度化。", "source": "补充材料", "id": 107}, {"category": "中论核心法义 · 补充", "front": "中论宗旨偈是什么？", "back": "瞿昙大圣主，怜悯说是法，断一切见，我今稽首礼。", "source": "补充材料", "id": 108}, {"category": "中论核心法义 · 补充", "front": "中观修道包含哪两方面？", "back": "1. 中观修法。\n2. 以中观正见为基础，趣入大圆满。", "source": "补充材料", "id": 109}, {"category": "中论核心法义 · 补充", "front": "中观修法中，「基道果」与「见修行果」如何对应？", "back": "见（基）：空性、双运、离系、平等。\n修（道）：止观。\n行（道）：布施、持戒、忍辱、精进、禅定、智慧。\n果（果）：资粮道、加行道、见道、修道、无学道。", "source": "补充材料", "id": 110}, {"category": "中论核心法义 · 补充", "front": "「见（基）」的内容是什么？", "back": "空性、双运、离系、平等。", "source": "补充材料", "id": 111}, {"category": "中论核心法义 · 补充", "front": "「修（道）」的内容是什么？", "back": "止观。", "source": "补充材料", "id": 112}, {"category": "中论核心法义 · 补充", "front": "「行（道）」的内容（六度）是什么？", "back": "布施、持戒、忍辱、精进、禅定、智慧。", "source": "补充材料", "id": 113}, {"category": "中论核心法义 · 补充", "front": "「果（果）」的五个道次第是什么？", "back": "资粮道、加行道、见道、修道、无学道。", "source": "补充材料", "id": 114}, {"category": "中论核心法义 · 补充", "front": "《定解宝灯论》中关于「以中观正见趣入大圆满」的偈颂是什么？", "back": "探求本来清净义，必须究竟应成见，仅从离戏分而言，二者无有差别也。\n远离戏论大中观，自性光明大圆满，义同名称不相同，此外无有更胜见。", "source": "补充材料", "id": 115}, {"category": "中论核心法义 · 补充", "front": "依《定解宝灯论》，大中观与大圆满是什么关系？", "back": "远离戏论的大中观与自性光明的大圆满，义理相同、名称不同，此外更无殊胜之见。探求本来清净义，必须依靠究竟的应成见。", "source": "补充材料", "id": 116}, {"category": "中论核心法义 · 补充", "front": "「三界」是哪三界？", "back": "欲界、色界、无色界。", "source": "补充材料", "id": 117}, {"category": "中论核心法义 · 补充", "front": "「五蕴」是哪五蕴？", "back": "色、受、想、行、识。", "source": "补充材料", "id": 118}, {"category": "中论核心法义 · 补充", "front": "「八识」如何分类？", "back": "前五识：眼识、耳识、鼻识、舌识、身识。\n第六识：意识。\n第七识：末那识。\n第八识：阿赖耶识。", "source": "补充材料", "id": 119}, {"category": "中论核心法义 · 补充", "front": "三界与五蕴如何对应？", "back": "欲界（色受想）、色界（受想行）、无色界（行识）。", "source": "补充材料", "id": 120}, {"category": "中论核心法义 · 补充", "front": "五蕴与八识如何对应？", "back": "色（图上图对应）、受（前五识）、想（第六识）、行（第七识）、识（第八识）。", "source": "补充材料", "id": 121}, {"category": "中论核心法义 · 补充", "front": "关联的三观是什么？", "back": "世界观、人生观、价值观。", "source": "补充材料", "id": 122}];
+const PKEY='zhongguan_prog_v2', FKEY='zhongguan_fav_v1', FONTKEY='zhongguan_fs_v1', OLDKEY='zhongguan_flashcards_v1';
+function load(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+let prog=load(PKEY,{});   // {id:{lv:0..3,due:ts,last:ts}}
+let fav=load(FKEY,{});
+const LVN=['生疏','初识','熟悉','掌握'];
+const IV =[10*60*1000, 24*3600*1000, 3*24*3600*1000, 7*24*3600*1000];
+// 迁移旧版二元掌握数据
+(function migrate(){
+  const old=load(OLDKEY,{}); let ch=false, now=Date.now();
+  for(const id in old){ if(old[id] && !prog[id]){ prog[id]={lv:3,due:now+IV[3],last:now}; ch=true; } }
+  if(ch){ save(PKEY,prog); try{ localStorage.removeItem(OLDKEY); }catch(e){} }
+})();
+function lvOf(id){ return prog[id] ? prog[id].lv : -1; }
+function isMastered(id){ return lvOf(id)===3; }
+function isDue(id){ const p=prog[id]; return !!p && p.due<=Date.now(); }
+function masteredCount(){ return ALL.filter(c=>isMastered(c.id)).length; }
+function dueCount(){ return ALL.filter(c=>isDue(c.id)).length; }
+function studiedCount(){ return Object.keys(prog).filter(k=>prog[k]&&prog[k].lv>=0).length; }
+function favCount(){ return Object.keys(fav).filter(k=>fav[k]).length; }
+function fmtWait(ms){
+  if(ms<3600000) return Math.round(ms/60000)+'分钟';
+  if(ms<86400000) return Math.round(ms/3600000)+'小时';
+  return Math.round(ms/86400000)+'天';
+}
+function esc(s){ return s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+function srcLabel(s){ return /^P\d/.test(s||'') ? '资料 '+s : (s||''); }
+
+let filter='全部', onlyUnmastered=false, onlyMastered=false, onlyReview=false, onlyFav=false, randomMode=false;
+let order=ALL.map(c=>c.id), pos=0, flipped=false, seed=(Date.now()%233280)||1, fsMode=false;
+
+/* ---------- 字号 ---------- */
+const FS=[{n:'小',q:18,a:15},{n:'标准',q:22,a:18},{n:'大',q:26,a:21},{n:'特大',q:30,a:24}];
+let fsIdx=Math.min(Math.max(parseInt(localStorage.getItem(FONTKEY)||'1',10),0),FS.length-1);
+function applyFont(){
+  const f=FS[fsIdx], r=document.documentElement;
+  r.style.setProperty('--fs-q',f.q+'px'); r.style.setProperty('--fs-a',f.a+'px');
+  document.getElementById('fontLabel').textContent=f.n;
+  document.getElementById('fontMinus').style.opacity=fsIdx>0?'1':'.4';
+  document.getElementById('fontPlus').style.opacity=fsIdx<FS.length-1?'1':'.4';
+}
+function setFont(d){ fsIdx=Math.min(Math.max(fsIdx+d,0),FS.length-1); localStorage.setItem(FONTKEY,fsIdx); applyFont(); toast('字号：'+FS[fsIdx].n); }
+
+/* ---------- 提示 ---------- */
+let toastTimer=null;
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),1900); }
+
+/* ---------- 筛选与渲染 ---------- */
+function rnd(){ seed=(seed*9301+49297)%233280; return seed/233280; }
+function shuffle(a){ const r=a.slice(); for(let i=r.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[r[i],r[j]]=[r[j],r[i]];} return r; }
+function visible(){
+  const kw=document.getElementById('search').value.trim().toLowerCase();
+  return ALL.filter(c=>
+    (filter==='全部'||c.category===filter) &&
+    (!onlyUnmastered || !isMastered(c.id)) &&
+    (!onlyMastered || isMastered(c.id)) &&
+    (!onlyReview || isDue(c.id)) &&
+    (!onlyFav || !!fav[c.id]) &&
+    (!kw || c.front.toLowerCase().includes(kw) || c.back.toLowerCase().includes(kw))
+  ).map(c=>c.id).reduce((acc,id)=> randomMode ? shuffle(acc.concat(id)) : acc.concat(id), []);
+}
+function rebuild(keepPos){
+  order=visible();
+  if(!order.length){ pos=0; renderEmpty(); }
+  else { pos=keepPos?Math.min(pos,order.length-1):0; render(); }
+  refreshViews();
+}
+function renderEmpty(){
+  document.getElementById('fc').style.display='none';
+  document.querySelector('.controls').style.display='none';
+  document.getElementById('prog').textContent='没有符合条件的卡片';
+  document.getElementById('barI').style.width='0%';
+  let e=document.querySelector('.empty');
+  if(!e){ e=document.createElement('div'); e.className='empty';
+    e.textContent='没有符合条件的卡片，换个关键词或筛选条件试试。';
+    document.getElementById('stage').appendChild(e); }
+}
+function clearEmpty(){
+  const e=document.querySelector('.empty'); if(e) e.remove();
+  document.getElementById('fc').style.display='block';
+  document.querySelector('.controls').style.display='flex';
+}
+function lvChipHtml(id){
+  const lv=lvOf(id);
+  return lv<0 ? '<span class="lvchip">未学</span>'
+              : '<span class="lvchip'+(lv===0?' lv0':'')+'">'+LVN[lv]+'</span>';
+}
+function render(){
+  clearEmpty();
+  if(!order.length) return;
+  const c=ALL[order[pos]], chip=lvChipHtml(c.id);
+  document.getElementById('fTag').textContent=c.category;
+  document.getElementById('bTag').textContent=c.category;
+  document.getElementById('fLv').innerHTML=chip;
+  document.getElementById('bLv').innerHTML=chip;
+  document.getElementById('fQ').innerHTML=esc(c.front).replace(/\n/g,'<br>');
+  document.getElementById('bA').innerHTML=esc(c.back).replace(/\n/g,'<br>');
+  document.getElementById('fIdx').textContent=`${pos+1} / ${order.length}`;
+  document.getElementById('bSrc').textContent='来源：'+srcLabel(c.source);
+  flipped=false; document.getElementById('ci').style.transform='rotateY(0deg)';
+  document.getElementById('bA').scrollTop=0;
+  refreshViews();
+}
+function updateProg(){
+  document.getElementById('prog').textContent=`第 ${pos+1} / ${order.length} 张 · 已掌握 ${masteredCount()} 张`;
+  document.getElementById('barI').style.width=(order.length?(pos+1)/order.length*100:0)+'%';
+  updateFSProg();
+}
+function updateFSProg(){
+  document.getElementById('fsProg').innerHTML=
+    `第 ${pos+1} / ${order.length} 张 · <b>✓ ${masteredCount()}</b> <b>★ ${favCount()}</b>`;
+}
+function updateBtns(){
+  if(!order.length) return;
+  const lv=lvOf(order[pos]);
+  const mb=document.getElementById('masterBtn');
+  mb.classList.toggle('done',lv===3);
+  mb.textContent = lv<0?'○ 标记掌握':(lv===3?'✓ 已掌握':'✓ '+LVN[lv]);
+  const fm=document.getElementById('fsMaster');
+  fm.classList.toggle('done',lv===3);
+  fm.title='熟练度：'+(lv<0?'未学':LVN[lv])+'（点击记住 / 长按忘了）';
+  document.getElementById('favStar').classList.toggle('on',!!fav[order[pos]]);
+}
+function renderStats(){
+  document.getElementById('totalN').textContent=ALL.length;
+  document.getElementById('masteredN').textContent=masteredCount();
+  document.getElementById('dueN').textContent=dueCount();
+  document.getElementById('favN').textContent=favCount();
+  document.getElementById('catN').textContent=new Set(ALL.map(c=>c.category)).size;
+}
+function renderCats(){
+  const wrap=document.getElementById('cats'); wrap.innerHTML='';
+  const cats=['全部',...new Set(ALL.map(c=>c.category))];
+  cats.forEach(name=>{
+    const arr=name==='全部'?ALL:ALL.filter(c=>c.category===name);
+    const k=arr.filter(c=>isMastered(c.id)).length;
+    const pct=arr.length?Math.round(k/arr.length*100):0;
+    const el=document.createElement('div');
+    el.className='cat'+(filter===name?' active':'');
+    el.innerHTML=esc(name)+'<span class="n">'+k+'/'+arr.length+'</span><span class="bar"><i style="width:'+pct+'%"></i></span>';
+    el.onclick=()=>{ filter=name; rebuild(false); };
+    wrap.appendChild(el);
+  });
+}
+function renderList(){
+  const list=document.getElementById('list'); if(!list) return;
+  list.innerHTML='';
+  document.getElementById('listCount').textContent='('+order.length+' 张)';
+  order.forEach((id,i)=>{
+    const c=ALL[id], lv=lvOf(id);
+    const el=document.createElement('div'); el.className='li';
+    el.innerHTML='<span class="idx">'+(i+1)+'</span><span class="t">'+esc(c.front)+'</span>'+
+      (fav[id]?'<span style="color:#d4a72c">★</span>':'')+
+      '<span class="lv">'+(lv<0?'':LVN[lv])+'</span>'+
+      '<span class="dot'+(isMastered(id)?' done':'')+'"></span>';
+    el.onclick=()=>{ pos=i; render(); document.getElementById('drawer').classList.remove('show'); };
+    list.appendChild(el);
+  });
+}
+function renderStatsView(){
+  const total=ALL.length, m=masteredCount(), due=dueCount();
+  const pct=total?Math.round(m/total*100):0;
+  let h='<div class="stat-hero"><div><div class="stat-num">'+pct+'%</div>'+
+        '<div class="stat-cap">总体掌握率 · '+m+' / '+total+' 张</div></div>'+
+        '<div class="stat-mini"><b>'+studiedCount()+'</b><span>已学</span></div>'+
+        '<div class="stat-mini"><b>'+due+'</b><span>待复习</span></div>'+
+        '<div class="stat-mini"><b>'+favCount()+'</b><span>收藏</span></div></div>';
+  h+='<div class="stat-title">分类掌握进度</div>';
+  [...new Set(ALL.map(c=>c.category))].forEach(name=>{
+    const arr=ALL.filter(c=>c.category===name);
+    const k=arr.filter(c=>isMastered(c.id)).length;
+    const p=arr.length?Math.round(k/arr.length*100):0;
+    h+='<div class="stat-row"><div class="stat-row-h"><span>'+esc(name)+'</span><span>'+k+'/'+arr.length+'</span></div>'+
+       '<div class="stat-track"><i style="width:'+p+'%"></i></div></div>';
+  });
+  h+='<div class="stat-title">熟练度分布</div><div class="dist">';
+  [-1,0,1,2,3].forEach(l=>{
+    const n=ALL.filter(c=>lvOf(c.id)===l).length;
+    h+='<div><b>'+n+'</b><span>'+(l<0?'未学':LVN[l])+'</span></div>';
+  });
+  h+='</div>';
+  document.getElementById('statBody').innerHTML=h;
+}
+function refreshViews(){
+  renderStats(); renderCats(); updateProg(); updateBtns(); renderList();
+  if(document.getElementById('statDrawer').classList.contains('show')) renderStatsView();
+}
+function afterDataChange(affectsFilter){ if(affectsFilter) rebuild(true); else refreshViews(); }
+
+/* ---------- 翻卡 / 切换 / 评分 ---------- */
+function flip(){ flipped=!flipped; document.getElementById('ci').style.transform=flipped?'rotateY(180deg)':'rotateY(0deg)'; }
+function go(d){
+  if(!order.length) return;
+  pos=(pos+d+order.length)%order.length;
+  const fc=document.getElementById('fc');
+  fc.classList.remove('anim-next','anim-prev'); void fc.offsetWidth;
+  fc.classList.add(d>0?'anim-next':'anim-prev');
+  setTimeout(()=>fc.classList.remove('anim-next','anim-prev'),360);
+  render();
+}
+function popMaster(ok){
+  const p=document.getElementById('masterPop');
+  p.style.background=ok?'rgba(78,122,82,.94)':'rgba(185,118,46,.94)';
+  p.textContent=ok?'✓':'↺';
+  p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop');
+}
+/* ok=true 升级（记住了），false 降级（忘了） */
+function grade(ok){
+  if(!order.length) return;
+  const id=order[pos], now=Date.now(), cur=prog[id]?prog[id].lv:null;
+  const lv = ok ? (cur===null?3:Math.min(cur+1,3)) : 0;
+  prog[id]={lv:lv,due:now+IV[lv],last:now};
+  save(PKEY,prog);
+  toast(ok ? ('✓ '+LVN[lv]+' · '+fmtWait(IV[lv])+'后复习') : ('↺ 已标记生疏 · '+fmtWait(IV[0])+'后复习'));
+  popMaster(ok);
+  afterDataChange(onlyMastered||onlyUnmastered||onlyReview);
+}
+function toggleFav(){
+  if(!order.length) return;
+  const id=order[pos];
+  if(fav[id]) delete fav[id]; else fav[id]=true;
+  save(FKEY,fav);
+  afterDataChange(onlyFav);
+  toast(fav[id]?'★ 已加入收藏':'☆ 已取消收藏');
+}
+function shareCard(){
+  if(!order.length) return;
+  const c=ALL[order[pos]];
+  const text='【中观学习闪卡】\n问：'+c.front.replace(/\n/g,' ')+
+             '\n答：'+c.back.replace(/\n/g,' ')+
+             '\n（'+c.category+' · 来源：'+srcLabel(c.source)+'）';
+  if(navigator.share){ navigator.share({title:'中观学习闪卡',text:text}).then(()=>toast('已调起分享')).catch(()=>{}); }
+  else if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(()=>toast('已复制卡片，可粘贴分享')).catch(()=>fallbackCopy(text)); }
+  else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.cssText='position:fixed;left:-9999px;top:0;';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); toast('已复制卡片，可粘贴分享'); }
+  catch(e){ toast('当前环境不支持分享，可截图分享'); }
+  document.body.removeChild(ta);
+}
+
+/* ---------- 备份导出 / 导入 ---------- */
+function exportData(){
+  const data={app:'zhongguan-flashcards',version:2,exportedAt:new Date().toISOString(),prog:prog,fav:fav,font:fsIdx};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  a.href=url; a.download='中观闪卡进度_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast('✓ 进度已导出');
+}
+function importData(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d || d.app!=='zhongguan-flashcards') throw new Error('bad');
+      prog = (d.prog && typeof d.prog==='object') ? d.prog : {};
+      fav  = (d.fav && typeof d.fav==='object') ? d.fav : {};
+      if(typeof d.font==='number'){ fsIdx=Math.min(Math.max(d.font,0),FS.length-1); localStorage.setItem(FONTKEY,fsIdx); applyFont(); }
+      save(PKEY,prog); save(FKEY,fav);
+      rebuild(false); toast('✓ 已导入进度（'+masteredCount()+' 张已掌握）');
+    }catch(e){ toast('✗ 文件格式不正确'); }
+  };
+  r.readAsText(file);
+}
+
+/* ---------- 全屏模式 ---------- */
+function setFS(on){
+  fsMode=on;
+  document.body.classList.toggle('fs-mode',on);
+  document.getElementById('fc').style.transform='';
+  if(on){
+    try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
+    toast('全屏 · 上下滑切卡 / 左滑掌握 / 右滑收藏 / 长按菜单 / 顶栏 ‹ › 切卡');
+  }else{
+    try{ document.exitFullscreen && document.exitFullscreen().catch(()=>{}); }catch(e){}
+  }
+}
+
+/* ---------- 手势 ----------
+   统一：轻点=翻面 · 左滑=掌握 · 长按=功能菜单
+   普通：右滑=下一张 · 下滑=上一张 · 上滑(未翻面)=翻面
+   全屏：上滑=下一张 · 下滑=上一张 · 右滑=收藏
+   答案区内纵向滑动交给原生滚动 */
+const fc=document.getElementById('fc');
+let sx=0,sy=0,moved=false,suppressClick=false,axis='';
+let inAnswer=false,scrollMode=false;
+let holdTimer=null,holdFired=false;
+const HOLD_MS=500;
+function startHold(){
+  holdFired=false; clearTimeout(holdTimer);
+  holdTimer=setTimeout(()=>{
+    if(!moved && !scrollMode){
+      holdFired=true;
+      if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
+      openSheet();
+    }
+  },HOLD_MS);
+}
+function cancelHold(){ clearTimeout(holdTimer); holdTimer=null; }
+fc.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1) return;
+  sx=e.touches[0].clientX; sy=e.touches[0].clientY;
+  moved=false; axis=''; scrollMode=false;
+  inAnswer = !!(flipped && e.target && e.target.closest && e.target.closest('.a'));
+  startHold();
+},{passive:true});
+fc.addEventListener('touchmove',e=>{
+  if(e.touches.length!==1) return;
+  const dx=e.touches[0].clientX-sx, dy=e.touches[0].clientY-sy;
+  const adx=Math.abs(dx), ady=Math.abs(dy);
+  if(!axis && (adx>10||ady>10)){ axis=adx>=ady?'x':'y'; cancelHold(); }
+  if(holdFired){ e.preventDefault(); return; }
+  // 答案区纵向手势交给原生滚动，不拦截、不移动卡片
+  if(inAnswer && axis==='y'){ scrollMode=true; return; }
+  if(axis){ e.preventDefault(); moved=true; fc.style.transition='none';
+    fc.style.transform=axis==='x'?'translateX('+(dx*0.6)+'px)':'translateY('+(dy*0.6)+'px)'; }
+},{passive:false});
+fc.addEventListener('touchend',e=>{
+  cancelHold();
+  fc.style.transition='transform .25s ease'; fc.style.transform='';
+  if(holdFired){ holdFired=false; suppressClick=true; setTimeout(()=>suppressClick=false,350); return; }
+  if(scrollMode){ scrollMode=false; suppressClick=true; setTimeout(()=>suppressClick=false,350); return; }
+  const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+  const adx=Math.abs(dx), ady=Math.abs(dy);
+  let handled=false;
+  if(fsMode){
+    if(moved && axis==='y' && ady>=55){ go(dy<0?1:-1); handled=true; }
+    else if(moved && axis==='x' && adx>=70){ dx<0?grade(true):toggleFav(); handled=true; }
+  }else{
+    if(moved && axis==='x' && adx>=60){ dx<0?grade(true):go(1); handled=true; }
+    else if(moved && axis==='y' && ady>=55){ dy<0?(flipped?go(1):flip()):go(-1); handled=true; }
+  }
+  if(!moved && !handled) flip();
+  suppressClick=true;
+  setTimeout(()=>{ suppressClick=false; },500);
+},{passive:true});
+fc.onclick=()=>{ if(suppressClick){ suppressClick=false; return; } flip(); };
+
+/* ---------- 长按功能菜单 ---------- */
+function openSheet(){
+  if(!order.length) return;
+  const id=order[pos], lv=lvOf(id);
+  document.getElementById('actSub').textContent=ALL[id].category+' · '+(lv<0?'未学':LVN[lv]);
+  document.querySelectorAll('.lvopt').forEach(el=>el.classList.toggle('hi',+el.dataset.lv===lv));
+  document.querySelectorAll('.act[data-act]').forEach(el=>{
+    const a=el.dataset.act;
+    el.classList.toggle('hi', (a==='fav'&&!!fav[id]) || (a==='master'&&lv===3));
+    if(a==='fav') el.querySelector('.tx').textContent=fav[id]?'取消收藏':'收藏';
+  });
+  document.getElementById('actMask').classList.add('show');
+}
+function closeSheet(){ document.getElementById('actMask').classList.remove('show'); }
+function setLevel(lv){
+  if(!order.length) return;
+  const id=order[pos], now=Date.now();
+  prog[id]={lv:lv,due:now+IV[lv],last:now};
+  save(PKEY,prog);
+  popMaster(lv===3);
+  afterDataChange(onlyMastered||onlyUnmastered||onlyReview);
+  toast(LVN[lv]+' · '+fmtWait(IV[lv])+'后复习');
+}
+function setDueNow(){
+  if(!order.length) return;
+  const id=order[pos], now=Date.now();
+  if(!prog[id]) prog[id]={lv:0,last:now};
+  prog[id].due=now-1000;
+  save(PKEY,prog);
+  afterDataChange(onlyReview);
+  toast('⏰ 已加入今日待复习');
+}
+
+/* ---------- 按钮 / 键盘 ---------- */
+document.getElementById('fontMinus').onclick=()=>setFont(-1);
+document.getElementById('fontPlus').onclick=()=>setFont(1);
+document.getElementById('flipBtn').onclick=e=>{e.stopPropagation();flip();};
+document.getElementById('prevBtn').onclick=()=>go(-1);
+document.getElementById('nextBtn').onclick=()=>go(1);
+document.getElementById('masterBtn').onclick=e=>{e.stopPropagation();grade(true);};
+document.getElementById('forgotBtn').onclick=e=>{e.stopPropagation();grade(false);};
+document.getElementById('fsForgot').onclick=e=>{e.stopPropagation();grade(false);};
+let fsHold=false,fsTimer=null;
+const fmEl=document.getElementById('fsMaster');
+fmEl.addEventListener('touchstart',()=>{ fsHold=false; fsTimer=setTimeout(()=>{ fsHold=true; grade(false); },550); });
+fmEl.addEventListener('touchend',()=>{ clearTimeout(fsTimer); });
+fmEl.onclick=e=>{ e.stopPropagation(); if(fsHold){ fsHold=false; return; } grade(true); };
+document.getElementById('randBtn').onclick=function(){ randomMode=!randomMode; this.classList.toggle('on',randomMode); rebuild(false); };
+document.getElementById('unmasteredBtn').onclick=function(){
+  onlyUnmastered=!onlyUnmastered;
+  if(onlyUnmastered){ onlyMastered=false; document.getElementById('masteredBtn').classList.remove('on'); }
+  this.classList.toggle('on',onlyUnmastered); rebuild(false);
+};
+document.getElementById('masteredBtn').onclick=function(){
+  onlyMastered=!onlyMastered;
+  if(onlyMastered){ onlyUnmastered=false; document.getElementById('unmasteredBtn').classList.remove('on'); }
+  this.classList.toggle('on',onlyMastered); rebuild(false);
+};
+document.getElementById('reviewBtn').onclick=function(){
+  onlyReview=!onlyReview; this.classList.toggle('on',onlyReview);
+  document.body.classList.toggle('review-mode',onlyReview); rebuild(false);
+};
+document.getElementById('favBtn').onclick=function(){ onlyFav=!onlyFav; this.classList.toggle('on',onlyFav); rebuild(false); };
+document.getElementById('listBtn').onclick=()=>{ renderList(); document.getElementById('drawer').classList.add('show'); };
+document.getElementById('closeList').onclick=()=>document.getElementById('drawer').classList.remove('show');
+document.getElementById('drawer').onclick=e=>{ if(e.target.id==='drawer') e.currentTarget.classList.remove('show'); };
+document.getElementById('statBtn').onclick=()=>{ renderStatsView(); document.getElementById('statDrawer').classList.add('show'); };
+document.getElementById('closeStat').onclick=()=>document.getElementById('statDrawer').classList.remove('show');
+document.getElementById('statDrawer').onclick=e=>{ if(e.target.id==='statDrawer') e.currentTarget.classList.remove('show'); };
+document.getElementById('exportBtn').onclick=exportData;
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=e=>{ const f=e.target.files[0]; if(f) importData(f); e.target.value=''; };
+/* 长按菜单项 */
+document.getElementById('actClose').onclick=closeSheet;
+document.querySelectorAll('#actMask .act').forEach(el=>{
+  el.onclick=()=>{
+    const a=el.dataset.act;
+    if(a==='master') grade(true);
+    else if(a==='forgot') grade(false);
+    else if(a==='fav') toggleFav();
+    else if(a==='share') shareCard();
+    else if(a==='prev') go(-1);
+    else if(a==='next') go(1);
+    else if(a==='flip') flip();
+    else if(a==='due') setDueNow();
+    else if(el.classList.contains('lvopt')) setLevel(+el.dataset.lv);
+    closeSheet();
+  };
+});
+document.getElementById('fsBtn').onclick=()=>setFS(true);
+document.getElementById('fsExit').onclick=()=>setFS(false);
+document.getElementById('fsPrev').onclick=e=>{ e.stopPropagation(); go(-1); };
+document.getElementById('fsNext').onclick=e=>{ e.stopPropagation(); go(1); };
+document.getElementById('search').addEventListener('input',()=>rebuild(false));
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement && fsMode) setFS(false); });
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if(e.key==='ArrowLeft') go(-1);
+  else if(e.key==='ArrowRight') go(1);
+  else if(e.key===' '){ e.preventDefault(); flip(); }
+  else if(e.key.toLowerCase()==='m') grade(true);
+  else if(e.key.toLowerCase()==='f') fsMode?setFS(false):setFS(true);
+  else if(e.key==='Escape' && fsMode) setFS(false);
+});
+
+/* ---------- 初始化 ---------- */
+applyFont();
+rebuild(false);
+</script>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').then(function(reg){
+      console.log('[PWA] Service Worker 注册成功:',reg.scope);
+    }).catch(function(err){ console.warn('[PWA] SW 注册失败:',err); });
+  });
+}
+</script>
+</body>
+</html>
