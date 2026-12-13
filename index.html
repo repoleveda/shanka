@@ -860,11 +860,9 @@ rebuild(false);
 
 <script>
 if('serviceWorker' in navigator){
-  window.addEventListener('load',function(){
-    navigator.serviceWorker.register('./sw.js').then(function(reg){
-      console.log('[PWA] Service Worker 注册成功:',reg.scope);
-    }).catch(function(err){ console.warn('[PWA] SW 注册失败:',err); });
-  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
+    console.log('[PWA] Service Worker 注册成功:',reg.scope);
+  }).catch(function(err){ console.warn('[PWA] SW 注册失败:',err); });
 }
 </script>
 </body>
