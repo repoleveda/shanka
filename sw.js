@@ -1,5 +1,5 @@
 /* 中观学习闪卡 · Service Worker（缓存优先，iOS 离线友好） */
-const CACHE = 'zhongguan-flashcards-v2';
+const CACHE = 'zhongguan-flashcards-v3';
 const ASSETS = [
   './',
   './index.html',
