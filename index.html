@@ -481,24 +481,31 @@ function pickVoice(){
          || zhVoice || null;
   return zhVoice;
 }
+let voicesReady=false;
+function refreshVoices(){ pickVoice(); if((synth.getVoices()||[]).length) voicesReady=true; return voicesReady; }
 if(synth){
-  pickVoice();
-  synth.onvoiceschanged=pickVoice;
-  // iOS 语音列表常常延迟就绪，多次补取
-  [150,500,1200,3000].forEach(function(ms){ setTimeout(pickVoice,ms); });
+  refreshVoices();
+  synth.onvoiceschanged=refreshVoices;
+  // iOS 语音列表首次交互后才异步就绪，多次补取
+  [150,500,1200,3000].forEach(function(ms){ setTimeout(refreshVoices,ms); });
+  document.addEventListener('touchend',refreshVoices,{once:true,passive:true});
 }
-// iOS 要求语音引擎在用户手势中启动；首次交互用一条静音语句解锁
+// iOS 要求首次朗读在用户手势的同步调用栈里发生（哪怕 0ms 延迟都会静默失败）。
+// 因此不再用静音空格占用语音队列，避免把真正的朗读挤进异步分支；
+// 只需在任意用户手势里同步调用一次 speak 即可解锁后续（含定时器/回调）调用。
 function unlockSpeech(){
   if(speechUnlocked || !synth) return;
   try{
     const u=new SpeechSynthesisUtterance('\u3000');
-    u.volume=0; u.rate=10; u.lang='zh-CN';
+    // 极小音量（非零）：iOS 可能直接丢弃 volume=0 的语句而无法完成解锁
+    u.volume=0.01; u.rate=1; u.lang='zh-CN';
     synth.speak(u);
     speechUnlocked=true;
+    // 不 cancel：让这条极短的静音语句自然结束即可；cancel 反而可能重置 iOS 引擎
   }catch(e){}
 }
 ['touchend','click','keydown'].forEach(function(ev){
-  document.addEventListener(ev, unlockSpeech, {once:true, passive:true});
+  document.addEventListener(ev, unlockSpeech, {once:true, passive:false});
 });
 // 无声音时的排查提示（静音开关 / 中文语音包）
 function speechHint(){
@@ -537,7 +544,9 @@ function speakText(text, onDone){
   const sentences=splitSpeech(text);
   if(!sentences.length){ if(onDone)onDone(); return false; }
   const active=synth.speaking || synth.pending || speaking;
-  try{ synth.cancel(); }catch(e){}
+  // iOS 关键：必须在用户手势的同步调用栈里 speak。speakText 仅由点击/手势触发，
+  // 这里的 cancel + speak 保持同步；切勿放进 setTimeout，否则 iOS 静默无声。
+  try{ if(active) synth.cancel(); }catch(e){}
   stopKeepAlive();
   const fire=function(){
     if(seq!==speechSeq) return;
@@ -568,8 +577,7 @@ function speakText(text, onDone){
     startKeepAlive(seq, function(){ return !finished && seq===speechSeq; });
     setTimeout(function(){ if(!started && !finished && seq===speechSeq) speechHint(); },1200);
   };
-  // iOS 已知缺陷：cancel 后立刻 speak 会被吞掉，需错开一个事件循环
-  if(active) setTimeout(fire,130); else fire();
+  fire(); // 同步执行，保住 iOS 的用户手势上下文
   return true;
 }
 function speakCurrent(){
