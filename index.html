@@ -63,6 +63,8 @@ header p{margin:0;color:var(--ink2);font-size:13px;letter-spacing:.5px}
   background:var(--paper2);color:var(--ink2);cursor:pointer;white-space:nowrap;transition:.18s;user-select:none}
 .tbtn.on{background:var(--brown);border-color:var(--brown);color:#fff}
 .tbtn.hl{border-color:var(--red-soft);color:var(--red)}
+.tbtn.play.on{background:var(--green);border-color:var(--green);color:#fff}
+.tbtn.speak.on{background:#3f6fa8;border-color:#3f6fa8;color:#fff}
 .fontctl{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;
   padding:3px 8px;background:var(--paper2)}
 .fc-label{font-size:12px;color:var(--ink2)}
@@ -127,6 +129,8 @@ body.fs-mode .flashcard{--ax:0px;--ay:46px}
   box-shadow:0 3px 10px var(--shadow);transition:.15s;user-select:none}
 .cbtn:active{transform:scale(.94)}
 .cbtn.main{width:66px;height:66px;background:var(--red);border-color:var(--red);color:#fff;font-size:16px}
+.cbtn.ctrl-speak.on{background:#3f6fa8;border-color:#3f6fa8;color:#fff}
+.cbtn.ctrl-play.on{background:var(--green);border-color:var(--green);color:#fff}
 .master{flex:0 0 auto;height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--green);
   background:transparent;color:var(--green);font-size:14px;cursor:pointer;transition:.18s;user-select:none}
 .master.done{background:var(--green);color:#fff}
@@ -203,13 +207,20 @@ body.fs-mode .foot{display:none}   /* 全屏下隐藏卡内提示，避免与底
 .fs-nav{width:32px;height:32px;border-radius:50%;border:1px solid rgba(234,217,189,.45);
   background:rgba(0,0,0,.25);color:#ead9bd;font-size:20px;cursor:pointer;line-height:1;user-select:none;flex:0 0 auto}
 .fs-actions{display:flex;gap:8px;align-items:center;flex:0 0 auto}
-.fs-x,.fs-master,.fs-forgot{width:36px;height:36px;border-radius:50%;
+.fs-x,.fs-master,.fs-forgot,.fs-speak,.fs-auto{width:36px;height:36px;border-radius:50%;
   background:rgba(0,0,0,.25);color:#ead9bd;font-size:19px;cursor:pointer;line-height:1;user-select:none}
 .fs-x{border:1px solid rgba(234,217,189,.45)}
 .fs-master{border:1px solid rgba(120,190,130,.6);color:#9ccc9f}
 .fs-master.done{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 0 14px rgba(120,190,130,.5)}
 .fs-forgot{border:1px solid rgba(201,138,58,.6);color:#e0b24a;display:none}
 body.review-mode .fs-forgot{display:block}
+.fs-speak,.fs-auto{border:1px solid rgba(234,217,189,.45)}
+.fs-speak{color:#a9c8ea}
+.fs-auto{color:#e0b24a}
+.fs-speak.on{background:#3f6fa8;color:#fff;border-color:#3f6fa8;box-shadow:0 0 14px rgba(90,140,200,.5)}
+.fs-auto.on{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 0 14px rgba(120,190,130,.5)}
+/* 朗读进行中的卡片高亮 */
+.flashcard.speaking{box-shadow:0 0 0 2px #6b9bd0,0 12px 34px var(--shadow)}
 .fs-ui.bottom{position:absolute;bottom:0;left:0;right:0;padding:0 12px 18px;
   grid-template-columns:repeat(3,1fr);gap:7px 6px;
   color:#b9a98d;font-size:12px;text-align:center;
@@ -293,6 +304,9 @@ body.fs-mode .fs-ui.bottom{display:grid}
     <div class="tbtn" id="exportBtn" title="导出进度">⬇ 导出</div>
     <div class="tbtn" id="importBtn" title="导入进度">⬆ 导入</div>
     <div class="tbtn" id="listBtn" title="卡片清单">☰ 清单</div>
+    <div class="tbtn speak" id="speakBtn" title="朗读当前卡片（再点停止）">🔊 朗读</div>
+    <div class="tbtn play" id="playBtn" title="自动连播（朗读+翻面+切卡）">▶ 连播</div>
+    <div class="tbtn" id="speedBtn" title="朗读语速 / 连播节奏">⏩ 标准</div>
     <div class="tbtn hl" id="fsBtn" title="全屏沉浸模式">⛶ 全屏模式</div>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none">
   </div>
@@ -322,6 +336,8 @@ body.fs-mode .fs-ui.bottom{display:grid}
         <button class="fs-nav" id="fsNext" title="下一张">›</button>
       </div>
       <div class="fs-actions">
+        <button class="fs-speak" id="fsSpeak" title="朗读（S）">读</button>
+        <button class="fs-auto" id="fsAuto" title="自动连播（P）">播</button>
         <button class="fs-forgot" id="fsForgot" title="忘了（复习模式）">↺</button>
         <button class="fs-master" id="fsMaster" title="掌握（双击卡片 / M）">✓</button>
         <button class="fs-x" id="fsExit" title="退出全屏（Esc）">✕</button>
@@ -338,6 +354,8 @@ body.fs-mode .fs-ui.bottom{display:grid}
     <div class="cbtn" id="prevBtn" title="上一张（←）">‹</div>
     <div class="cbtn main" id="flipBtn" title="翻面（空格）">翻面</div>
     <div class="cbtn" id="nextBtn" title="下一张（→）">›</div>
+    <div class="cbtn ctrl-speak" id="ctrlSpeak" title="朗读（S）">读</div>
+    <div class="cbtn ctrl-play" id="ctrlPlay" title="自动连播（P）">播</div>
     <button class="master" id="masterBtn">✓ 已掌握</button>
     <button class="master review-only forgot" id="forgotBtn">↺ 忘了</button>
   </div>
@@ -351,7 +369,8 @@ body.fs-mode .fs-ui.bottom{display:grid}
     <b>间隔重复</b>：标记后按 生疏10分 → 初识1天 → 熟悉3天 → 掌握7天 安排复习，到期进入「待复习」<br>
     <b>手机手势</b>：<b>轻点</b>翻面 · <b>左滑</b>掌握 · <b>右滑</b>切卡 · <b>长按</b>弹出功能菜单（收藏/分享/熟练度/复习等）<br>
     <b>全屏手势</b>：<b>上下滑</b>切卡 · <b>左滑</b>掌握 · <b>右滑</b>收藏 · <b>长按</b>菜单；答案区上下滑滚动长文，用顶栏 ‹ › 切卡<br>
-    <b>键盘</b>：<b>← →</b> 切换 · <b>空格</b> 翻面 · <b>M</b> 掌握 · <b>F</b> 全屏 · <b>Esc</b> 退出<br>
+    <b>朗读 / 连播</b>：<b>🔊 朗读</b>读当前卡（再点停止）；<b>▶ 连播</b>自动「读问题→翻面→读答案→下一张」循环；<b>⏩</b> 调语速与节奏；手动操作会自动停止连播<br>
+    <b>键盘</b>：<b>← →</b> 切换 · <b>空格</b> 翻面 · <b>M</b> 掌握 · <b>S</b> 朗读 · <b>P</b> 连播 · <b>F</b> 全屏 · <b>Esc</b> 退出<br>
     <b>备份</b>：「导出 / 导入」可迁移掌握、收藏与字号数据（JSON）<br>
     进度自动保存在本机 · 资料源自《中观学习资料整理 1》
   </div>
@@ -388,6 +407,13 @@ body.fs-mode .fs-ui.bottom{display:grid}
       <div class="act lvopt" data-lv="1"><span class="ic">◔</span><span class="tx">初识</span></div>
       <div class="act lvopt" data-lv="2"><span class="ic">◕</span><span class="tx">熟悉</span></div>
       <div class="act lvopt" data-lv="3"><span class="ic">●</span><span class="tx">掌握</span></div>
+    </div>
+    <div class="act-sep">朗读与播放</div>
+    <div class="act-grid">
+      <div class="act" data-act="speak"><span class="ic">🔊</span><span class="tx">朗读本卡</span></div>
+      <div class="act" data-act="auto"><span class="ic">▶</span><span class="tx">自动连播</span></div>
+      <div class="act" data-act="speed"><span class="ic">⏩</span><span class="tx" id="actSpeedTx">标准</span></div>
+      <div class="act" data-act="stopspeak"><span class="ic">⏹</span><span class="tx">停止朗读</span></div>
     </div>
     <div class="act-sep">导航与其他</div>
     <div class="act-grid">
@@ -435,6 +461,87 @@ function srcLabel(s){ return /^P\d/.test(s||'') ? '资料 '+s : (s||''); }
 
 let filter='全部', onlyUnmastered=false, onlyMastered=false, onlyReview=false, onlyFav=false, randomMode=false;
 let order=ALL.map(c=>c.id), pos=0, flipped=false, seed=(Date.now()%233280)||1, fsMode=false;
+
+/* ---------- 朗读 / 自动连播 ---------- */
+const SPEED_KEY='zhongguan_speed_v1';
+// rate：朗读语速；gap：连播时每面停留毫秒
+const SPEEDS=[{n:'慢速',rate:.75,gap:6000},{n:'标准',rate:1,gap:4200},{n:'快速',rate:1.3,gap:2800}];
+let spdIdx=Math.min(Math.max(parseInt(localStorage.getItem(SPEED_KEY)||'1',10),0),SPEEDS.length-1);
+const synth=('speechSynthesis' in window)?window.speechSynthesis:null;
+let zhVoice=null, speaking=false, autoPlay=false, autoTimer=null, autoPhase='q';
+function pickVoice(){
+  const vs=synth?synth.getVoices():[];
+  zhVoice=vs.find(v=>/zh[-_]?CN/i.test(v.lang)) || vs.find(v=>/^zh/i.test(v.lang)) || zhVoice || null;
+}
+if(synth){ pickVoice(); synth.onvoiceschanged=pickVoice; }
+function speakText(text){
+  if(!synth){ toast('当前浏览器不支持朗读'); return false; }
+  try{ synth.cancel(); }catch(e){}
+  if(!zhVoice) pickVoice();
+  const u=new SpeechSynthesisUtterance(String(text||'').replace(/[\n；;]/g,'，').replace(/[•·]/g,''));
+  u.lang='zh-CN'; u.rate=SPEEDS[spdIdx].rate; u.pitch=1;
+  if(zhVoice) u.voice=zhVoice;
+  u.onstart=()=>{ speaking=true; document.getElementById('fc').classList.add('speaking'); syncPlayBtns(); };
+  const done=()=>{ speaking=false; document.getElementById('fc').classList.remove('speaking'); syncPlayBtns(); };
+  u.onend=done; u.onerror=done;
+  synth.speak(u);
+  return true;
+}
+function speakCurrent(){
+  if(!order.length) return;
+  if(speaking){ stopSpeak(); toast('⏹ 已停止朗读'); return; }
+  const c=ALL[order[pos]];
+  const text=flipped ? ('答案。'+c.back) : ('问题。'+c.front);
+  speakText(text);
+  toast('🔊 正在朗读'+(flipped?'答案':'问题'));
+}
+function stopSpeak(){ if(synth){ try{ synth.cancel(); }catch(e){} } speaking=false; const fc=document.getElementById('fc'); if(fc) fc.classList.remove('speaking'); syncPlayBtns(); }
+function setFlip(v){
+  if(flipped===v) return;
+  flipped=v; document.getElementById('ci').style.transform=v?'rotateY(180deg)':'rotateY(0deg)';
+}
+function nextSpeed(){
+  spdIdx=(spdIdx+1)%SPEEDS.length; localStorage.setItem(SPEED_KEY,String(spdIdx));
+  toast('语速 / 节奏：'+SPEEDS[spdIdx].n);
+  syncPlayBtns();
+  if(autoPlay){ clearTimeout(autoTimer); autoTick(); } // 连播中立即应用新节奏
+}
+function autoTick(){
+  if(!autoPlay || !order.length) return;
+  const c=ALL[order[pos]], gap=SPEEDS[spdIdx].gap;
+  if(autoPhase==='q'){
+    setFlip(false); speakText('问题。'+c.front); autoPhase='a';
+    autoTimer=setTimeout(()=>{ if(autoPlay) autoTick(); }, gap);
+  }else{
+    setFlip(true); speakText('答案。'+c.back); autoPhase='q';
+    autoTimer=setTimeout(()=>{ if(!autoPlay) return; go(1); autoTick(); }, gap);
+  }
+}
+function startAuto(){
+  if(!order.length) return;
+  autoPlay=true; autoPhase='q'; syncPlayBtns();
+  toast('▶ 自动连播开始（'+SPEEDS[spdIdx].n+'）');
+  autoTick();
+}
+function stopAuto(silent){
+  autoPlay=false; if(autoTimer){ clearTimeout(autoTimer); autoTimer=null; }
+  stopSpeak(); syncPlayBtns();
+  if(!silent) toast('⏸ 已停止连播');
+}
+function toggleAuto(){ autoPlay?stopAuto():startAuto(); }
+function syncPlayBtns(){
+  const sp=document.getElementById('speakBtn'), pl=document.getElementById('playBtn');
+  if(sp) sp.classList.toggle('on',speaking);
+  if(pl){ pl.classList.toggle('on',autoPlay); pl.textContent=autoPlay?'⏸ 暂停':'▶ 连播'; }
+  const sb=document.getElementById('speedBtn'); if(sb) sb.textContent='⏩ '+SPEEDS[spdIdx].n;
+  const as=document.getElementById('actSpeedTx'); if(as) as.textContent=SPEEDS[spdIdx].n;
+  const fsp=document.getElementById('fsSpeak'), fa=document.getElementById('fsAuto');
+  if(fsp){ fsp.classList.toggle('on',speaking); fsp.textContent=speaking?'停读':'读'; }
+  if(fa){ fa.classList.toggle('on',autoPlay); fa.textContent=autoPlay?'停':'播'; }
+  const cs=document.getElementById('ctrlSpeak'), cp=document.getElementById('ctrlPlay');
+  if(cs) cs.classList.toggle('on',speaking);
+  if(cp){ cp.classList.toggle('on',autoPlay); cp.textContent=autoPlay?'停':'播'; }
+}
 
 /* ---------- 字号 ---------- */
 const FS=[{n:'小',q:18,a:15},{n:'标准',q:22,a:18},{n:'大',q:26,a:21},{n:'特大',q:30,a:24}];
@@ -682,7 +789,7 @@ function setFS(on){
   document.getElementById('fc').style.transform='';
   if(on){
     try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
-    toast('全屏 · 上下滑切卡 / 左滑掌握 / 右滑收藏 / 长按菜单 / 顶栏 ‹ › 切卡');
+    toast('全屏 · 上下滑切卡 / 左滑掌握 / 右滑收藏 / 长按菜单 / 顶栏🔊朗读 ▶连播');
   }else{
     try{ document.exitFullscreen && document.exitFullscreen().catch(()=>{}); }catch(e){}
   }
@@ -735,6 +842,8 @@ fc.addEventListener('touchend',e=>{
   const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
   const adx=Math.abs(dx), ady=Math.abs(dy);
   let handled=false;
+  const willAct = (moved && ((axis==='x'&&adx>=60)||(axis==='y'&&ady>=55)));
+  if(willAct && autoPlay) stopAuto(true); // 手势介入即停止连播
   if(fsMode){
     if(moved && axis==='y' && ady>=55){ go(dy<0?1:-1); handled=true; }
     else if(moved && axis==='x' && adx>=70){ dx<0?grade(true):toggleFav(); handled=true; }
@@ -742,7 +851,7 @@ fc.addEventListener('touchend',e=>{
     if(moved && axis==='x' && adx>=60){ dx<0?grade(true):go(1); handled=true; }
     else if(moved && axis==='y' && ady>=55){ dy<0?(flipped?go(1):flip()):go(-1); handled=true; }
   }
-  if(!moved && !handled) flip();
+  if(!moved && !handled){ if(autoPlay) stopAuto(true); flip(); }
   suppressClick=true;
   setTimeout(()=>{ suppressClick=false; },500);
 },{passive:true});
@@ -784,9 +893,17 @@ function setDueNow(){
 /* ---------- 按钮 / 键盘 ---------- */
 document.getElementById('fontMinus').onclick=()=>setFont(-1);
 document.getElementById('fontPlus').onclick=()=>setFont(1);
-document.getElementById('flipBtn').onclick=e=>{e.stopPropagation();flip();};
-document.getElementById('prevBtn').onclick=()=>go(-1);
-document.getElementById('nextBtn').onclick=()=>go(1);
+document.getElementById('flipBtn').onclick=e=>{e.stopPropagation();if(autoPlay)stopAuto(true);flip();};
+document.getElementById('prevBtn').onclick=()=>{ if(autoPlay)stopAuto(true); go(-1); };
+document.getElementById('nextBtn').onclick=()=>{ if(autoPlay)stopAuto(true); go(1); };
+/* 朗读 / 连播按钮 */
+document.getElementById('speakBtn').onclick=speakCurrent;
+document.getElementById('playBtn').onclick=toggleAuto;
+document.getElementById('speedBtn').onclick=nextSpeed;
+document.getElementById('ctrlSpeak').onclick=e=>{ e.stopPropagation(); speakCurrent(); };
+document.getElementById('ctrlPlay').onclick=e=>{ e.stopPropagation(); toggleAuto(); };
+document.getElementById('fsSpeak').onclick=e=>{ e.stopPropagation(); speakCurrent(); };
+document.getElementById('fsAuto').onclick=e=>{ e.stopPropagation(); toggleAuto(); };
 document.getElementById('masterBtn').onclick=e=>{e.stopPropagation();grade(true);};
 document.getElementById('forgotBtn').onclick=e=>{e.stopPropagation();grade(false);};
 document.getElementById('fsForgot').onclick=e=>{e.stopPropagation();grade(false);};
@@ -825,16 +942,21 @@ document.getElementById('actClose').onclick=closeSheet;
 document.querySelectorAll('#actMask .act').forEach(el=>{
   el.onclick=()=>{
     const a=el.dataset.act;
+    if(['master','forgot','fav','share','prev','next'].includes(a)&&autoPlay) stopAuto(true);
     if(a==='master') grade(true);
     else if(a==='forgot') grade(false);
     else if(a==='fav') toggleFav();
     else if(a==='share') shareCard();
     else if(a==='prev') go(-1);
     else if(a==='next') go(1);
-    else if(a==='flip') flip();
+    else if(a==='flip') { if(autoPlay)stopAuto(true); flip(); }
     else if(a==='due') setDueNow();
+    else if(a==='speak') speakCurrent();
+    else if(a==='auto') toggleAuto();
+    else if(a==='speed') nextSpeed();
+    else if(a==='stopspeak') stopSpeak();
     else if(el.classList.contains('lvopt')) setLevel(+el.dataset.lv);
-    closeSheet();
+    if(a!=='speak'&&a!=='auto'&&a!=='speed'&&a!=='stopspeak') closeSheet();
   };
 });
 document.getElementById('fsBtn').onclick=()=>setFS(true);
@@ -845,17 +967,21 @@ document.getElementById('search').addEventListener('input',()=>rebuild(false));
 document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement && fsMode) setFS(false); });
 document.addEventListener('keydown',e=>{
   if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
-  if(e.key==='ArrowLeft') go(-1);
-  else if(e.key==='ArrowRight') go(1);
-  else if(e.key===' '){ e.preventDefault(); flip(); }
-  else if(e.key.toLowerCase()==='m') grade(true);
-  else if(e.key.toLowerCase()==='f') fsMode?setFS(false):setFS(true);
+  const k=e.key.toLowerCase();
+  if(e.key==='ArrowLeft'){ if(autoPlay)stopAuto(true); go(-1); }
+  else if(e.key==='ArrowRight'){ if(autoPlay)stopAuto(true); go(1); }
+  else if(e.key===' '){ e.preventDefault(); if(autoPlay)stopAuto(true); flip(); }
+  else if(k==='m') grade(true);
+  else if(k==='s'){ e.preventDefault(); speakCurrent(); }
+  else if(k==='p'){ e.preventDefault(); toggleAuto(); }
+  else if(k==='f') fsMode?setFS(false):setFS(true);
   else if(e.key==='Escape' && fsMode) setFS(false);
 });
 
 /* ---------- 初始化 ---------- */
 applyFont();
 rebuild(false);
+syncPlayBtns();
 </script>
 
 <script>
